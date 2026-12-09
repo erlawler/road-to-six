@@ -36,7 +36,7 @@ Verified October 29 coverage:
 - One unidentified roster row and one unidentified stats row excluded and counted. Neither leaves a featured-player or opponent-leader gap.
 - 544 of 544 holdout games have paired historical moneylines.
 
-Missing featured players, incomplete opponent cards, a lagging roster week, or missing source metadata produce `validationStatus: partial` and explicit limitations. The separate release validator rejects a partial snapshot and checks the seven-day review window against the current clock. The browser uses the same bounded review check and reports stale or unavailable evidence. See [data-freshness-policy.md](data-freshness-policy.md). No new scheduled refresh or production deployment is created by the builder.
+Featured players join by stable player ID. A current row using a [documented roster status](https://nflreadr.nflverse.com/articles/dictionary_roster_status.html) can verify that a featured player is outside the active Dallas roster. The manifest lists these exclusions separately from active cards and missing evidence. It records only the player's name and ID for an exclusion. Each configured player must be accounted for exactly once. Missing or older rows, unknown statuses, incomplete opponent cards, a lagging roster week, or missing source metadata produce `validationStatus: partial`. The release validator rejects a partial snapshot and checks the seven-day review window against the current clock. See [data-freshness-policy.md](data-freshness-policy.md).
 
 ## Recent player production and what-if evidence
 

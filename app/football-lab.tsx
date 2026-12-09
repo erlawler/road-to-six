@@ -871,6 +871,9 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <span className="eyebrow">Featured Cowboys</span>
           <h3>{snapshot.season.year} roster snapshot</h3>
           <p>Regular-season stats to date. Verified {snapshot.asOf}. <a href="https://www.dallascowboys.com/team/stats/" target="_blank" rel="noreferrer">Official Cowboys stats</a></p>
+          {snapshot.manifest.coverage.excludedFeaturedPlayers?.length ? (
+            <p>Outside the verified active Dallas roster: {snapshot.manifest.coverage.excludedFeaturedPlayers.map((player) => player.name).join(", ")}.</p>
+          ) : null}
         </div>
         <div className="player-grid">
           {snapshot.players.map((player) => (

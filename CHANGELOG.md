@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Documented OpenAI as the deployed runtime and Anthropic as a provider-portability pattern that requires separate implementation and validation.
 - Removed the external social publishing kit and related tasks. No social post, profile update, API, or publishing automation is included or authorized.
 
+### Fixed
+
+- Weekly football refreshes distinguish a featured player outside the verified active Dallas roster from a missing roster record. A verified exclusion is shown on the page and allows complete schedule and statistics updates to publish.
+
 ### Security
 
 - Upgraded vinext and Cloudflare development dependencies to remove all current npm audit findings.

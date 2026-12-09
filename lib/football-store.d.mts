@@ -1,5 +1,7 @@
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
-export type FootballSnapshot = typeof bundledSnapshot;
+export type FootballSnapshot = typeof bundledSnapshot & {
+  manifest: { coverage: { excludedFeaturedPlayers?: Array<{ id: string; name: string }> } };
+};
 export type FootballState = {
   snapshot: FootballSnapshot;
   update: { status: string; lastSuccessAt: string | null; lastAttemptAt: string | null; reasonCode: string | null };
