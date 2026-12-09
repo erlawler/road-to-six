@@ -15,9 +15,10 @@ const initialGame = "2025,REG,24,17,2025-09-07,2025_01_NYG_DAL,DAL,NYG,-120,110,
 const week1 = "2026,REG,21,20,2026-09-13,2026_01_DAL_NYG,NYG,DAL,-110,100,1,Home,1.5,43.5,Test Stadium,19:20";
 const week2 = "2026,REG,,,2026-09-20,2026_02_NYG_DAL,DAL,NYG,-110,100,2,Home,1.5,43.5,Test Stadium,19:20";
 const rosterHeader = "season,week,game_type,status,team,full_name,position,gsis_id,jersey_number,years_exp";
-const currentPlayer = "2026,1,REG,ACT,DAL,Dak Prescott,QB,fixture,4,10";
+const featuredId = "00-0033077";
+const currentPlayer = `2026,1,REG,ACT,DAL,Dak Prescott,QB,${featuredId},4,10`;
 const statsFields = ["passing_yards", "passing_tds", "passing_interceptions", "rushing_yards", "rushing_tds", "receptions", "receiving_yards", "receiving_tds", "def_sacks", "def_qb_hits", "def_interceptions", "def_pass_defended", "fg_made", "fg_att"];
-const stats = `season,season_type,player_id,player_display_name,position,fantasy_points_ppr,${statsFields.join(",")}\n2026,REG,fixture,Dak Prescott,QB,100,${statsFields.map((field) => field === "passing_yards" ? "1000" : "0").join(",")}\n`;
+const stats = `season,season_type,player_id,player_display_name,position,fantasy_points_ppr,${statsFields.join(",")}\n2026,REG,${featuredId},Dak Prescott,QB,100,${statsFields.map((field) => field === "passing_yards" ? "1000" : "0").join(",")}\n`;
 
 async function fixture(context, overrides = {}) {
   const directory = await mkdtemp(join(tmpdir(), "road-to-six-snapshot-"));
@@ -75,7 +76,7 @@ test("first current-season result updates regressed ratings without a second reg
 });
 
 test("roster selection excludes other seasons and future weeks and deduplicates identical records", async (context) => {
-  const f = await fixture(context, { roster: [currentPlayer, currentPlayer, "2025,1,REG,ACT,NYG,Dak Prescott,QB,fixture,4,9", "2026,2,REG,RES,DAL,Dak Prescott,QB,fixture,4,10"].join("\n") });
+  const f = await fixture(context, { roster: [currentPlayer, currentPlayer, `2025,1,REG,ACT,NYG,Dak Prescott,QB,${featuredId},4,9`, `2026,2,REG,RES,DAL,Dak Prescott,QB,${featuredId},4,10`].join("\n") });
   assert.equal(f.run().status, 0);
   const snapshot = await f.read();
   assert.equal(snapshot.players.length, 1);
@@ -84,14 +85,36 @@ test("roster selection excludes other seasons and future weeks and deduplicates 
   assert.equal(snapshot.players[0].stats.passingYards, 1000);
 });
 
-test("latest eligible roster week replaces prior active status and does not revive old rows", async (context) => {
-  const f = await fixture(context, { asOf: "2026-09-21", roster: [currentPlayer, "2026,2,REG,RES,DAL,Dak Prescott,QB,fixture,4,10"].join("\n") });
+test("a current nonactive feature is accounted for without reviving the old active row", async (context) => {
+  const latest = `2026,2,REG,RES,DAL,Dak Prescott,QB,${featuredId},4,10`;
+  const f = await fixture(context, { asOf: "2026-09-21", roster: [currentPlayer, latest].join("\n") });
   const result = f.run();
   assert.equal(result.status, 0, result.stderr);
   const snapshot = await f.read();
   assert.equal(snapshot.manifest.coverage.rosterWeek, 2);
   assert.equal(snapshot.players.length, 0);
+  assert.deepEqual(snapshot.manifest.coverage.excludedFeaturedPlayers, [{ id: featuredId, name: "Dak Prescott" }]);
+  assert.ok(!snapshot.manifest.coverage.missingFeaturedPlayers.includes("Dak Prescott"));
   assert.equal(snapshot.manifest.validationStatus, "partial");
+});
+
+test("featured roster evidence requires a current row with the configured stable ID", async (context) => {
+  const otherDallasPlayer = "2026,2,REG,ACT,DAL,Dak Prescott,QB,other-id,4,10";
+  const previousTeam = currentPlayer.replace(",DAL,", ",NYG,");
+  const cases = [
+    { row: previousTeam, excluded: false },
+    { row: previousTeam.replace("2026,1,", "2026,2,"), excluded: true },
+    { row: currentPlayer.replace("2026,1,REG,ACT", "2026,2,REG,UNKNOWN"), excluded: false },
+  ];
+  for (const { row, excluded } of cases) {
+    const f = await fixture(context, { asOf: "2026-09-21", roster: [otherDallasPlayer, row].join("\n") });
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    const snapshot = await f.read();
+    assert.equal(snapshot.players.length, 0);
+    assert.equal(snapshot.manifest.coverage.excludedFeaturedPlayers.some(({ id }) => id === featuredId), excluded);
+    assert.equal(snapshot.manifest.coverage.missingFeaturedPlayers.includes("Dak Prescott"), !excluded);
+  }
 });
 
 test("conflicting stable-ID roster records fail closed", async (context) => {
@@ -211,7 +234,7 @@ test("player evidence selects only the active regular season and never revives 2
 });
 
 test("an active player without current-season stats stays unavailable instead of inheriting prior totals", async (context) => {
-  const f = await fixture(context, { stats: stats.replace(",fixture,", ",another-player,") });
+  const f = await fixture(context, { stats: stats.replace(`,${featuredId},`, ",another-player,") });
   assert.equal(f.run().status, 0);
   const data = await f.read();
   assert.equal(data.players[0].statsSeason, 2026);
