@@ -13,6 +13,7 @@ const files = [
   "lib/ai-evaluation.mjs",
   "lib/fantasy.mjs",
   "lib/fantasy-provider.mjs",
+  "lib/forecast.mjs",
   "lib/scenario-comparison.mjs",
   "lib/showcase-reliability.mjs",
   "lib/source-freshness.mjs",

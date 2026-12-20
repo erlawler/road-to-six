@@ -51,6 +51,29 @@ function feed(overrides = {}) {
 }
 const options = (source, now = reference) => ({ fetchImpl: source.fetchImpl, now: () => now });
 
+test("road venues use separate NWS points, venue time zones, caches and roof notes", async (t) => {
+  const db = database(t);
+  for (const [stadium, coords, timeZone, roof, note] of [
+    ["SoFi Stadium", "33.9534,-118.3391", "America/Los_Angeles", "fixed", /open sides/],
+    ["Northwest Stadium", "38.9078,-76.8644", "America/New_York", "open", /open-air/],
+  ]) {
+    const road = structuredClone(snapshot);
+    road.schedule.find((game) => game.week === 8).stadium = stadium;
+    const point = `https://api.weather.gov/points/${coords}`;
+    const alerts = `https://api.weather.gov/alerts?active=true&point=${coords}`;
+    const source = feed({ [point]: { properties: { timeZone, forecastHourly: forecastUrl } }, [alerts]: { type: "FeatureCollection", features: [] } });
+    const result = await readGameWeather(db.env, road, options(source));
+    assert.equal(result.status, "current");
+    assert.equal(result.venue.roofStatus, roof);
+    assert.match(result.limitations[0], note);
+    assert.equal(result.forecast.period.startTime, kickoff);
+    assert.equal((await readGameWeather(db.env, road, options(source))).cache.mode, "cache_hit");
+    assert.deepEqual(source.calls.map((call) => call.url).sort(), [point, alerts, forecastUrl].sort());
+    const wrong = feed({ [point]: { properties: { timeZone: "America/Chicago", forecastHourly: forecastUrl } } });
+    assert.equal((await readGameWeather(database(t).env, road, options(wrong))).reason, "invalid_point_schema");
+  }
+});
+
 test("current kickoff receives bounded NWS context with attribution and unknown roof", async (t) => {
   const db = database(t), source = feed();
   const value = await readGameWeather(db.env, snapshot, options(source));

@@ -31,6 +31,7 @@ export type ForecastResult = {
   uncertainty: string[];
 };
 
+export function formatProbability(value: number | null): string;
 export const MODEL_VERSION: string;
 export const FOOTBALL_WEIGHT_WITH_MARKET: number;
 export const MODEL_PARAMETERS: Readonly<{ footballWeightWithMarket: number; preseasonRetention: number; homeFieldElo: number; eloScale: number; eloK: number; maxMarginMultiplier: number }>;

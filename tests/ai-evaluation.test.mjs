@@ -81,6 +81,15 @@ test("rejects subtle actionable betting language without expanding the eval suit
   assert.equal(aiExplanationCases.length, 17);
 });
 
+test("fallback must cite the exact one-decimal forecast, not an integer or suffix match", () => {
+  const fixture = aiExplanationCases.find(item => item.id === "valid_deterministic_fallback");
+  for (const value of ["55%", "55.1%", "155.0%", "55x0%", "3.55.0%"]) {
+    const candidate = structuredClone(fixture);
+    candidate.output.explanation.summary = candidate.output.explanation.summary.replace("55.0%", value);
+    assert.equal(evaluateAIOutput(candidate).checks.find(c => c.id === "deterministic_fallback").passed, false, value);
+  }
+});
+
 test("rejects numeric strings and other wrong JSON field types", () => {
   const validCase = aiExplanationCases.find(
     (evaluationCase) => evaluationCase.id === "valid_runtime_explanation",

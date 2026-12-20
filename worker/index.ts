@@ -5,6 +5,7 @@ import { handleApiRequest } from "./api";
 import { handleFootballMcp } from "./football-mcp";
 import { readFootballState } from "../lib/football-store.mjs";
 import { footballRequestContext } from "../lib/football-context";
+import { footballTag } from "../lib/football-etag";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readShowcase } from "./showcase";
 
@@ -71,7 +72,10 @@ const worker = {
     if (url.pathname === "/api/football") {
       if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
       const state = await readFootballState(env, bundledSnapshot);
-      return Response.json(state, { headers: { "Cache-Control": "no-store", "X-Football-Data-Version": state.snapshot.dataVersion, "X-Content-Type-Options": "nosniff" } });
+      const etag = footballTag(state);
+      const headers = { "Cache-Control": "no-store", "X-Football-Data-Version": state.snapshot.dataVersion, "X-Content-Type-Options": "nosniff", ETag: etag };
+      if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers });
+      return Response.json(state, { headers });
     }
     if (url.pathname.startsWith("/api/")) {
       return handleApiRequest(request, env);

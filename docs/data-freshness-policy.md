@@ -1,6 +1,6 @@
 # Source freshness and coverage policy
 
-**Updated:** October 29, 2026
+**Updated:** December 15, 2026
 **Scope:** Football freshness is enforced by the authenticated hosted updater, shared data reader, forecast API, and browser. See [weekly update operations](weekly-football-updates.md) for activation and verification requirements.
 **Owner:** Eric Lawler owns source review and release acceptance. Codex can prepare source comparisons and validated candidate artifacts within authorized scope.
 
@@ -13,7 +13,7 @@ Use upstream publication or commit time only when recorded by the source. Use re
 | NFL schedule | Review at least every 7 days during the season; verify a selected game's date and venue within 24 hours before kickoff when demonstrating or releasing a forecast for it. | Show the validated date. After 7 days, describe it as a dated schedule snapshot. A changed matchup, time, or venue requires source reconciliation before calling it current. |
 | Active roster and opponent leaders | Validate roster membership at least every 7 days during the season and after a known roster-source update that changes a featured player or selected opponent. | Say active as of the validation date. Past the target, mark roster membership as needing refresh. If a join fails, expose missing coverage instead of silently substituting a player. |
 | Current-season player production | Review with the roster and schedule at least every 7 days. Fetch the regular-season totals for the selected season and preserve their source timestamp and checksum. | Label totals with their actual season and source date. Missing current-season production stays unavailable; never substitute prior-year totals. |
-| Recent weekly player usage | Refresh atomically with the four football inputs; verify full-season reconciliation and the latest three completed team games. | Preserve actual source update/retrieval times. Fewer than three games, missing coverage, a bye, stale review, or an unverified matchup abstains. Wednesday night/Thursday corrections may arrive after the unchanged Wednesday 08:00 America/Chicago task. |
+| Recent weekly player usage | Refresh atomically with the four football inputs; verify full-season reconciliation and the latest three completed team games. | Preserve actual source update/retrieval times. Fewer than three games, missing coverage, a bye, stale review, or an unverified matchup abstains. Wednesday night/Thursday corrections may arrive between daily checks. |
 | Game-day weather | Shared NWS caches: 24-hour point mapping, 30-minute hourly forecast, 10-minute active alerts. Forecast source no older than 18 hours; period must cover kickoff. | Show source/fetch times and forecast horizon. Unknown roof status, unreviewed venue, missing storage, invalid data, rate limits, and source failures remain explicit. Alerts are active now; outdoor weather is never an invented fantasy modifier. |
 | Ratings and backtest | Rebuild only from a documented model/data release; preserve the development window, holdout window, source evidence, and model version. | The historical holdout validates its stated baseline and inputs. It does not validate manually assigned player sensitivity coefficients or future-season accuracy. |
 | Current moneyline, spread, and total | Apply only supported, matched markets within the six-hour cache lifetime. Preserve provider timestamps, retrieval time, cache expiry, event match, and market-specific sportsbook counts. | One participating book is a single-source price. Missing spreads, totals, or paired moneylines must be explicit. Expired or unmatched data must not be described as current or multi-book consensus. |
@@ -25,7 +25,7 @@ The 7-day and 24-hour targets are product operating choices, not vendor service 
 
 ## Current season and scenario behavior
 
-The current-season view retains completed scores and computes the actual record only from verified finals. Forecast choices contain upcoming games with confirmed kickoff times. A kickoff that has passed without a verified final marks the record incomplete and pauses scenarios; elapsed time never creates a win, loss, or tie. The API also rejects final, started, and unconfirmed games before provider or ledger calls. The site is not a live scoreboard.
+The current-season view retains completed scores and computes the actual record only from verified finals. Forecast choices contain upcoming games with confirmed kickoff times. A kickoff that has passed without a verified final marks the record incomplete and prevents current forecasts; elapsed time never creates a win, loss, or tie. The API also rejects final, started, and unconfirmed games before provider or ledger calls. The site is not a live scoreboard.
 
 The next Cowboys matchup is distinct from the league calendar week, which runs Tuesday through Monday. During a Cowboys bye, the bye is explicit and the next-game scenario names its later week. After the regular season, there is no fallback to a completed-game forecast. NFLverse Eastern kickoff times are converted with the date's actual DST offset.
 
@@ -33,11 +33,11 @@ Scenarios are held in memory only. On page load the next eligible matchup and ba
 
 ## Weekly hosted refresh
 
-The approved cadence is Wednesday at 8 a.m. America/Chicago, using a Site-linked cloud task and the owner-only football updater. The supported connection, controlled update/readback, and saved schedule must be verified before calling it enabled. Its source and publication operations require no Mac and no paid AI or odds calls. The separate monthly health check is preserved.
+The approved cadence is daily at 8 a.m. America/Chicago from December 16, 2026 through January 15, 2027, using a Site-linked cloud task and the owner-only football updater. The supported connection, controlled update/readback, and saved schedule must be verified before calling it enabled. Its source and publication operations require no Mac and no paid AI or odds calls. The separate monthly health check is preserved.
 
 On success the updater atomically replaces the football snapshot and verification evidence in D1. On failure it retains the last good payload and successful timestamp, records failure status, and notifies the owner. Public readers see dated evidence and a warning. The updater validates all final scores, actual record, remaining schedule, official next kickoff, bye/TBD weeks, roster coverage, and rating calculations. Scenario controls remain hypothetical and cannot change actual results. The weekly-statistics source joins the same atomic candidate; stale or conflicting totals retain the last good complete payload. Public usage never splices new bundle evidence into an older saved football version.
 
-Wednesday-only operation means weekend results may remain pending until Wednesday. A kickoff that has passed without a verified final pauses scenarios. The site is not a live scoreboard or injury report. Recent production compares validated historical team-game windows; it is not a live fantasy projection model. The 24-hour pre-kickoff recommendation for a demonstration remains separate from the owner's chosen weekly cadence; no extra daily schedule is implied.
+If one final is pending, a subsequent confirmed game may be explored as a football-only preview using the last verified ratings while the seven-day review is current. Do not use market data or AI for previews. The final 16 results can be published independently of a still-unconfirmed Week 18 kickoff. The site is not a live scoreboard or injury report. A delayed source must not pause future checks.
 
 ## Coverage decision rules
 

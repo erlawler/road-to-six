@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 const snapshot = JSON.parse(readFileSync(new URL("../app/data/nfl-snapshot.json", import.meta.url)));
@@ -77,4 +78,35 @@ test("ready public usage and health reads return the verified saved version with
     }
     assert.equal(networkCalls, 0);
   } finally { globalThis.fetch = previous; mock.timers.reset(); }
+});
+
+test("runtime counts are bounded to seven days and exclude denied traffic, spend and receipt details", async (t) => {
+  const app = await worker();
+  const now = Date.parse(snapshot.manifest.reviewedAt) + 60_000;
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const env = { DB: { prepare(sql) {
+    if (sql.includes("FROM football_state")) return { async first() { return { payload: JSON.stringify(snapshot), data_version: snapshot.dataVersion,
+      last_attempt_at: new Date(now - 2000).toISOString(), last_success_at: new Date(now - 1000).toISOString(), last_error: null }; } };
+    const stmt = db.prepare(sql);
+    return { bind(...args) { return { async first() { return stmt.get(...args); } }; } };
+  } } };
+  const read = async () => (await (await app.fetch(req("tools/call", { name: "get_source_health", arguments: {} }), env, ctx)).json()).result.structuredContent.runtime;
+  assert.equal(await read(), null);
+  db.exec(readFileSync(new URL("../drizzle/0002_ai_runtime_governance.sql", import.meta.url), "utf8"));
+  const empty = await read();
+  assert.equal(empty.attempts, 0);
+  assert.equal(empty.meanMs, null);
+  const insert = db.prepare(`INSERT INTO ai_run_ledger (request_id, created_at, mode, model, prompt_version, contract_version, eval_version, forecast_version, validation_status, latency_ms, estimated_cost_micros, source_updated_at)
+    VALUES (?, ?, ?, 'private', 'p', 'c', 'e', 'f', ?, ?, 9000, 'test')`);
+  const week = 7 * 86400000;
+  for (const [age, mode, latency] of [[week, "ai", 400], [2, "deterministic", 180], [1, "rejected", 100], [week + 1, "ai", 800], [-1, "ai", 900]]) {
+    insert.run("private-" + age, new Date(now - age).toISOString(), mode, mode === "ai" ? "passed" : "not_run", latency);
+  }
+  const result = await read();
+  assert.deepEqual(result, { from: new Date(now - week).toISOString(), through: new Date(now).toISOString(),
+    attempts: 2, validated: 1, fallbacks: 1, meanMs: 290 });
+  const view = await (await app.fetch(new Request("https://site.example/api/showcase"), env, ctx)).json();
+  assert.deepEqual(view.health.runtime, result);
 });

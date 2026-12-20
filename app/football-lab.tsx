@@ -1,11 +1,18 @@
 "use client";
 
 import FantasyShowcase from "./fantasy-showcase";
+import { DecisionReview } from "./decision-review";
+import { ForecastBasis } from "./forecast-basis";
+import { contextPlan } from "../lib/context-plan.mjs";
+import Replay, { type ReplayData } from "./replay";
+import { evidenceDate } from "./showcase-format";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FootballState } from "@/lib/football-store.mjs";
+import { footballTag } from "@/lib/football-etag";
 import {
   calculateForecast,
   deterministicExplanation,
+  formatProbability as percent,
   type ForecastResult,
   type ScenarioControls,
 } from "@/lib/forecast.mjs";
@@ -22,7 +29,7 @@ import { footballSnapshotFreshness } from "@/lib/source-freshness.mjs";
 import { cowboysSeasonState, gameProgress, scenarioContextKey } from "@/lib/season-state.mjs";
 import { explanationAvailability, marketAvailability, type MarketRequestState } from "@/lib/forecast-presentation.mjs";
 
-import { buildComparisonEvidence, defaultComparisonSelection, selectComparisonEvidence } from "@/lib/scenario-comparison.mjs";
+import { buildComparisonEvidence, forecastMix, selectComparisonEvidence } from "@/lib/scenario-comparison.mjs";
 
 type Player = FootballState["snapshot"]["players"][number];
 
@@ -44,6 +51,7 @@ type Explanation = {
 };
 
 type ForecastResponse = {
+  accounting?: "reserve" | "usage" | "none";
   explanation?: Explanation;
   forecast?: ForecastResult;
   error?: string;
@@ -71,10 +79,6 @@ const defaultControls: ScenarioControls = {
   opponentStar: 100,
 };
 
-function percent(value: number | null) {
-  return value === null ? "N/A" : `${Math.round(value * 100)}%`;
-}
-
 function moneyline(value: number | null) {
   if (value === null) return "Pending";
   return value > 0 ? `+${value}` : String(value);
@@ -83,14 +87,6 @@ function moneyline(value: number | null) {
 function spread(value: number | null) {
   if (value === null) return "Pending";
   return value > 0 ? `DAL +${value}` : `DAL ${value}`;
-}
-
-function gameDate(date: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T12:00:00Z`));
 }
 
 function evidenceTimestamp(value: string) {
@@ -108,6 +104,7 @@ function evidenceTimestamp(value: string) {
 
 function reliabilityLabel(value?: string) {
   if (!value) return "Unavailable";
+  if (value === "not_run") return "No AI output evaluated";
   return value
     .replaceAll("_", " ")
     .replaceAll("-", " ")
@@ -156,7 +153,7 @@ function playerEvidence(player: Player) {
   if (["DB", "CB", "S"].includes(player.position)) {
     return `${player.stats.defInterceptions} INT, ${player.stats.defPassDefended} passes defended in ${player.statsSeason} to date`;
   }
-  return `${player.statsSeason} active roster`;
+  return `${player.statsSeason} roster`;
 }
 
 function ProbabilityRing({ value, label }: { value: number; label: string }) {
@@ -169,25 +166,37 @@ function ProbabilityRing({ value, label }: { value: number; label: string }) {
   );
 }
 
-export default function FootballLab({ initialFootballState }: { initialFootballState: FootballState }) {
+export default function FootballLab({ initialFootballState, initialTime, replay }: {
+  initialFootballState: FootballState; initialTime: number; replay: ReplayData;
+}) {
   const [football, setFootball] = useState(initialFootballState);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [footballReadFailed, setFootballReadFailed] = useState(false);
   const snapshot = football.snapshot;
+  const checkedTag = useRef(footballTag(initialFootballState));
   useEffect(() => {
     let active = true;
     let inFlight = false;
     const controller = new AbortController();
     const refresh = async () => {
-      if (inFlight) return;
+      if (inFlight || document.visibilityState === "hidden") return;
       inFlight = true;
       try {
-        const response = await fetch("/api/football", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/football", { cache: "no-store", signal: controller.signal,
+          headers: { "If-None-Match": checkedTag.current } });
+        if (response.status === 304) {
+          if (active) setFootballReadFailed(false);
+          return;
+        }
         if (!response.ok) throw new Error("Football read unavailable");
         const next = await response.json() as FootballState;
         if (!next.snapshot?.dataVersion || !next.update) throw new Error("Football read invalid");
-        if (active) { setFootball(next); setFootballReadFailed(false); }
+        if (active) {
+          checkedTag.current = footballTag(next);
+          setFootball(next);
+          setFootballReadFailed(false);
+        }
       } catch { if (active) setFootballReadFailed(true); }
       finally { inFlight = false; }
     };
@@ -199,7 +208,8 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
     return () => { active = false; controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("pageshow", refresh); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
   const footballUnverified = footballReadFailed || ["failed", "unavailable"].includes(football.update.status);
-  const [currentTime, setCurrentTime] = useState<number | null>(null);
+  // Check for games already underway on the very first server render.
+  const [currentTime, setCurrentTime] = useState(initialTime);
   useEffect(() => {
     const updateClock = () => setCurrentTime(Date.now());
     updateClock();
@@ -214,21 +224,22 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
       document.removeEventListener("visibilitychange", updateClock);
     };
   }, []);
-  const snapshotFreshness = currentTime === null ? null
-    : footballSnapshotFreshness(snapshot, currentTime);
-  const seasonState = useMemo(() => cowboysSeasonState(snapshot,
-    currentTime ?? Date.parse(snapshot.season.verifiedAt)), [currentTime, snapshot]);
+  const snapshotFreshness = footballSnapshotFreshness(snapshot, currentTime);
+  const seasonState = useMemo(() => cowboysSeasonState(snapshot, currentTime), [currentTime, snapshot]);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [followCurrent, setFollowCurrent] = useState(true);
   const [controls, setControls] = useState<ScenarioControls>(defaultControls);
-  const [runtimeResult, setRuntimeResult] = useState<{
+  const [savedResult, setRuntimeResult] = useState<{
     key: string;
+    accounting?: ForecastResponse["accounting"];
     explanation: Explanation;
     forecast: ForecastResult;
     fallbackReason?: string;
     reliability?: AIReliabilityReceipt;
   } | null>(null);
-  const [runtimeStatus, setRuntimeStatus] = useState("Ready to explain this scenario");
+  const activeExplanation = useRef<AbortController | null>(null);
+  const [receiptId, setReceiptId] = useState<string>();
+  const [runtimeStatus, setRuntimeStatus] = useState("Optional AI explanation. The forecast is calculated locally.");
   const [isExplaining, setIsExplaining] = useState(false);
   const [markets, setMarkets] = useState<Record<string, LiveMarket>>({});
   const [marketStatus, setMarketStatus] = useState("Bundled nflverse snapshot");
@@ -236,10 +247,19 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
   const [marketRequestState, setMarketRequestState] = useState<MarketRequestState>("idle");
   const isRefreshingMarkets = marketRequestState === "loading";
 
-  const selectedGame = (!followCurrent && snapshot.schedule.find((game) => game.id === selectedGameId))
+  const selectedGame = (!followCurrent && seasonState.upcoming.find((game) => game.id === selectedGameId))
     || seasonState.nextGame || snapshot.schedule[snapshot.schedule.length - 1];
-  const canExplore = seasonState.status === "upcoming"
-    && gameProgress(selectedGame, currentTime ?? Date.parse(snapshot.season.verifiedAt)) === "scheduled";
+  const canExplore = (seasonState.current || seasonState.previewOnly) && gameProgress(selectedGame, currentTime) === "scheduled";
+  const datedScenario = (!seasonState.current && !seasonState.awaitingFinalKickoff) || footballUnverified;
+  const closed = seasonState.status === "complete";
+  const waitingLabel = closed ? "Regular season complete"
+    : seasonState.awaitingFinalKickoff ? "Waiting for the official Week 18 kickoff"
+    : seasonState.reviewCurrent && seasonState.pending.length === 1 ? "Waiting for the final score"
+    : "Forecast paused for verification";
+  const preview = datedScenario && canExplore;
+  const snapshotDate = snapshot.season.verifiedAt
+    ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Chicago" }).format(new Date(snapshot.season.verifiedAt))
+    : evidenceDate(snapshot.asOf);
   const contextKey = scenarioContextKey(snapshot, seasonState);
   const previousContext = useRef(contextKey);
   useEffect(() => {
@@ -254,10 +274,12 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
   const customAssumptions = Object.values(controls).some((value) => value !== 100);
   const selectedOpponent = snapshot.opponents[selectedGame.opponent as keyof typeof snapshot.opponents];
   const opponentLeader = selectedOpponent?.leaders[0];
-  const liveMarket = markets[selectedGame.id];
+  const liveMarket = preview ? undefined : markets[selectedGame.id];
   const effectiveGame = useMemo(
-    () => applyLiveMarket(selectedGame, liveMarket),
-    [liveMarket, selectedGame],
+    () => preview
+      ? { ...selectedGame, cowboysMoneyline: null, opponentMoneyline: null, cowboysSpread: null, totalLine: null }
+      : applyLiveMarket(selectedGame, liveMarket),
+    [preview, liveMarket, selectedGame],
   );
   const forecast = useMemo(
     () => calculateForecast({
@@ -272,6 +294,10 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
     [controls, effectiveGame, opponentLeader?.name, snapshot.ratings],
   );
   const scenarioKey = `${contextKey}:${selectedGame.id}:${controls.quarterback}:${controls.lamb}:${controls.pickens}:${controls.williams}:${controls.defense}:${controls.opponentStar}`;
+  useEffect(() => {
+    // A late answer must never replace a different game, snapshot or set of inputs.
+    return () => activeExplanation.current?.abort();
+  }, [scenarioKey, datedScenario, canExplore]);
   const localExplanation = useMemo(
     () => deterministicExplanation({
       forecast,
@@ -283,13 +309,21 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
     }) as Explanation,
     [effectiveGame, forecast, opponentLeader?.name],
   );
-  const displayedForecast = runtimeResult?.key === scenarioKey ? runtimeResult.forecast : forecast;
-  const displayedExplanation = runtimeResult?.key === scenarioKey ? runtimeResult.explanation : localExplanation;
-  const comparisonEvidence = buildComparisonEvidence({ forecast: displayedForecast, controls });
-  const comparisonCards = selectComparisonEvidence(
-    displayedExplanation.comparisonEvidenceIds ?? defaultComparisonSelection(comparisonEvidence),
-    comparisonEvidence,
-  );
+  const runtimeResult = canExplore && !datedScenario && savedResult?.key === scenarioKey ? savedResult : null;
+  const displayedForecast = runtimeResult?.forecast ?? forecast;
+  const displayedExplanation = runtimeResult?.explanation ?? localExplanation;
+  const mix = forecastMix(displayedForecast.marketImplied);
+  const comparisonEvidence = buildComparisonEvidence({ forecast: displayedForecast, controls, opponentStarName: opponentLeader?.name });
+  const hasAI = displayedExplanation.mode === "ai";
+  const plan = contextPlan(comparisonEvidence, hasAI ? displayedExplanation.comparisonEvidenceIds ?? [] : null);
+  const comparisonCards = selectComparisonEvidence(plan.shown, comparisonEvidence);
+  const defaultCards = selectComparisonEvidence(plan.baseline, comparisonEvidence);
+  const skipSelection = !plan.canRank || hasAI;
+  // Keep the same market comparison in both conditions, using the displayed result.
+  const fixedSummary = runtimeResult ? deterministicExplanation({
+    forecast: displayedForecast,
+    game: { ...effectiveGame, venue: effectiveGame.venue as "home" | "away" | "neutral" },
+  }).summary : localExplanation.summary;
   useEffect(() => {
     if (!marketMetadata?.cacheExpiresAt) return;
     const expireMarkets = () => {
@@ -310,29 +344,37 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
       : `No current market matched Week ${selectedGame.week}. Continuing with the ${snapshot.asOf} baseline.`
     : null;
 
-  const aiAvailability = explanationAvailability({ checking: currentTime === null, canExplore, current: seasonState.current, unverified: footballUnverified });
+  const aiAvailability = explanationAvailability({ checking: false, canExplore, current: seasonState.current, unverified: footballUnverified });
   const marketAvailabilityState = marketAvailability({
     requestState: marketRequestState,
     paired: liveMarket?.marketImpliedProbability != null,
     retrieved: marketMetadata !== null,
     snapshotPaired: selectedGame.cowboysMoneyline != null && selectedGame.opponentMoneyline != null,
   });
-  const verificationLabel = currentTime === null ? "Checking" : footballUnverified ? "Unavailable" : seasonState.current ? "Verified" : "Refresh needed";
-  const datedScenario = currentTime === null || !seasonState.current || footballUnverified;
+  const verificationLabel = seasonState.pending.length ? "Result pending" : footballUnverified ? "Unavailable"
+    : seasonState.status === "schedule_unconfirmed" ? "Kickoff TBD" : seasonState.current ? "Verified" : "Refresh needed";
   const scenarioDeltaLabel = `${displayedForecast.scenarioDelta > 0 ? "+" : ""}${(displayedForecast.scenarioDelta * 100).toFixed(1)} pp`;
-  const visibleRuntimeStatus = aiAvailability.reason ?? runtimeStatus;
+  const mathMatches = Math.abs(50 + displayedForecast.drivers.reduce((sum, driver) => sum + driver.impact, 0) - displayedForecast.probability * 100) < 1e-8;
+  const visibleRuntimeStatus = aiAvailability.reason ?? (hasAI
+    ? "Selection complete. Change a control to compare a different scenario."
+    : !plan.canRank ? "All facts fit the default view. No AI call needed." : runtimeStatus);
 
   function updateControl(key: keyof ScenarioControls, value: number) {
+    setRuntimeResult(null);
     setControls((current) => ({ ...current, [key]: value }));
     setRuntimeStatus("Scenario changed. The forecast above is updated.");
   }
 
   async function explainForecast() {
-    if (isExplaining || aiAvailability.reason) return;
+    if (isExplaining || isRefreshingMarkets || aiAvailability.reason || skipSelection) return;
+    const controller = new AbortController();
+    activeExplanation.current = controller;
+    setRuntimeResult(null);
     setIsExplaining(true);
     setRuntimeStatus("Grounding the explanation in the forecast function...");
     try {
       const response = await fetch("/api/forecast", {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(23_000)]),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -342,6 +384,8 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
         }),
       });
       const data = await response.json() as ForecastResponse;
+      if (controller.signal.aborted) return;
+      if (data.reliability?.requestId && ["usage", "reserve"].includes(data.accounting ?? "")) setReceiptId(data.reliability.requestId);
       const marketAction = forecastMarketEvidenceAction(data.marketEvidence);
       if (marketAction.action === "apply") {
         // Forecast evidence covers this game only; never give older quotes its new freshness.
@@ -363,11 +407,12 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
             key: scenarioKey,
             explanation: data.explanation ?? localExplanation,
             forecast: data.forecast ?? forecast,
-            fallbackReason: data.error ?? "Forecast request was rejected",
+            accounting: data.accounting,
+            fallbackReason: data.fallbackReason ?? data.error ?? "Forecast request was rejected",
             reliability: data.reliability,
           });
           setRuntimeStatus(
-            `Deterministic explanation preserved: ${data.reliability.fallbackReasonCode ?? data.error ?? "request rejected"}`,
+            `Deterministic explanation preserved: ${data.fallbackReason ?? data.error ?? "request rejected"}`,
           );
           return;
         }
@@ -378,6 +423,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
         key: scenarioKey,
         explanation: data.explanation,
         forecast: data.forecast,
+        accounting: data.accounting,
         fallbackReason: data.fallbackReason,
         reliability: data.reliability,
       });
@@ -387,14 +433,15 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           : `Deterministic fallback served: ${data.fallbackReason ?? "AI unavailable"}`,
       );
     } catch {
-      setRuntimeStatus("The local deterministic explanation remains available.");
+      if (!controller.signal.aborted) setRuntimeStatus("No AI receipt returned. Showing the local calculation. Provider usage is unknown.");
     } finally {
+      activeExplanation.current = null;
       setIsExplaining(false);
     }
   }
 
   async function refreshMarkets() {
-    if (isRefreshingMarkets) return;
+    if (isRefreshingMarkets || isExplaining || !canExplore || datedScenario) return;
     setMarketRequestState("loading");
     setMarketStatus("Checking current markets...");
     try {
@@ -471,7 +518,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <a href="#game-day" onClick={() => setMenuOpen(false)}>Game day</a>
           <a href="#reliability" onClick={() => setMenuOpen(false)}>Reliability</a>
           <a href="#model" onClick={() => setMenuOpen(false)}>Model audit</a>
-          <a href="#case-study" onClick={() => setMenuOpen(false)}>Product case</a>
+          <a href="#ai-decisions" onClick={() => setMenuOpen(false)}>Product case</a>
           <a href="#trust" onClick={() => setMenuOpen(false)}>Trust</a>
         </nav>
         <span className="unofficial" aria-label="Eric Ryan Lawler">ERL</span>
@@ -479,71 +526,75 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
 
       <section className="hero" id="top">
         <div className="hero-copy">
-          <p className="season-kicker">{snapshot.season.year} snapshot · Dallas {seasonState.record.wins}-{seasonState.record.losses}-{seasonState.record.ties} · {gameDate(snapshot.asOf)}</p>
-          <span className="eyebrow">Frontier AI skills showcase</span>
-          <h1>Football evidence meets market reality.</h1>
+          <span className="eyebrow">Eric Lawler · Technical Product Manager</span>
+          <h1>What shifts Dallas&apos; chances of winning?</h1>
           <p>
-            Compare real player usage, explore transparent scenarios, and inspect the sources behind Dallas matchup and game-day context.
+            {preview ? "Explore a future game using the last verified ratings. This football-only preview excludes unverified results, live odds and AI."
+              : canExplore ? "Change a lineup assumption and see how much the forecast moves. Code calculates the probability. Optional AI selects facts to explain it."
+              : "Replay a past game and see how the market changed the model’s estimate."}
           </p>
           <p className="ownership-line">
-            Product strategy, architecture, risk, and release owned by Eric Lawler. Implemented with Codex.
+            My role: product strategy, architecture, risk and release. Built with Codex.
           </p>
           <div className="hero-actions">
-            <a className="primary-action" href="#forecast">{canExplore ? "Run the forecast" : "View forecast status"}</a>
-            <a className="secondary-action" href="#case-study">Review the case</a>
+            <a className="primary-action" href={canExplore ? "#forecast" : "#replay"}>{preview ? "Explore a future game" : canExplore ? "Run the forecast" : "Replay a game"}</a>
+            <a className="secondary-action" href="#ai-decisions">Review my AI decisions</a>
           </div>
           <div className="source-stamp">
-            <span>Source</span>
-            <strong>nflverse</strong>
-            <span>2026</span>
+            <span>{canExplore ? "nflverse" : "Archive"}</span>
+            {canExplore ? <strong>Dallas {seasonState.record.wins}-{seasonState.record.losses}-{seasonState.record.ties} · {snapshotDate}</strong> :
+              <strong>{waitingLabel}</strong>}
+            <a href="#evidence">Check sources</a>
+            <a href="#synthetic-research">Synthetic research</a>
+            {canExplore && <a href="#replay">Replay a game</a>}
           </div>
         </div>
 
         {canExplore ? <article className="hero-forecast" aria-label="Selected game forecast summary">
-          <p className="scenario-context">{datedScenario ? "Dated snapshot scenario" : selectedGame.id === seasonState.nextGame?.id ? "Next Cowboys matchup" : "Future-week hypothetical"}{customAssumptions ? " · Your custom assumptions" : " · Baseline assumptions"}</p>
+          <p className="scenario-context">{preview ? "What-if preview only" : selectedGame.id === seasonState.nextGame?.id ? "Next Cowboys matchup" : "Future-week hypothetical"}{customAssumptions ? " · Your custom assumptions" : " · Baseline assumptions"}</p>
           <div className="game-kicker">
             <span>Week {selectedGame.week}</span>
-            <span>{gameDate(selectedGame.date)}</span>
+            <span>{evidenceTimestamp(selectedGame.kickoffAt!)}</span>
             <span>{selectedGame.venue.toUpperCase()}</span>
           </div>
-          <h2>Dallas vs. {selectedGame.opponentName}</h2>
+          <h2>Dallas {selectedGame.venue === "away" ? "at" : "vs."} {selectedGame.opponentName}</h2>
           <ProbabilityRing
             value={displayedForecast.probability}
             label={displayedForecast.marketImplied === null ? "Football only" : "Market aware"}
           />
+          <p className="hero-mix">{mix}</p>
           <div className="hero-comparison">
             <div><span>Football only</span><strong>{percent(displayedForecast.footballOnly)}</strong></div>
-            <div><span>Market implied</span><strong>{displayedForecast.marketImplied === null ? marketAvailabilityState.missing : percent(displayedForecast.marketImplied)}</strong></div>
+            <div><span>Market implied</span><strong>{preview ? "Excluded" : displayedForecast.marketImplied === null ? marketAvailabilityState.missing : percent(displayedForecast.marketImplied)}</strong></div>
           </div>
           <p>
             Illustrative uncertainty band {percent(displayedForecast.confidenceLow)} to {percent(displayedForecast.confidenceHigh)}
           </p>
           <small>Educational probability, not a recommended bet.</small>
-        </article> : <article className="hero-forecast" aria-label="Season status">
-          <h2>{seasonState.status === "complete" ? "Regular season complete" : "Current result or schedule verification needed"}</h2>
-          <p>Completed outcomes are actual results. A pregame probability is unavailable until the next matchup can be verified.</p>
-        </article>}
+        </article> : <Replay data={replay} />}
       </section>
+
+      <DecisionReview benchmark={snapshot.backtest} canExplore={canExplore} />
 
       <section className="season-state" id="evidence" aria-labelledby="season-state-title">
         <div className="season-heading">
-          <div><span className="eyebrow">Evidence status</span><h2 id="season-state-title">Start from the season as played</h2></div>
+          <div><span className="eyebrow">{datedScenario ? "Dated snapshot" : "Evidence status"}</span><h2 id="season-state-title">Start from the season as played</h2></div>
           <p><strong>Dallas: {seasonState.record.wins}-{seasonState.record.losses}-{seasonState.record.ties}</strong><span>{seasonState.completed.length} final · {seasonState.remaining.length} remaining</span></p>
         </div>
         <dl className="status-grid">
-          <div><dt>Football snapshot</dt><dd>{gameDate(snapshot.asOf)}, {snapshot.season.year}</dd><small>Results, roster and ratings</small></div>
+          <div><dt>Football snapshot</dt><dd>{snapshotDate}</dd><small>Results, roster and ratings</small></div>
           <div><dt>Current verification</dt><dd className={datedScenario ? "status-warning" : ""}>{verificationLabel}</dd><small>{datedScenario ? "Use as a dated scenario" : "Season results are verified"}</small></div>
-          <div><dt>Market data</dt><dd>{marketAvailabilityState.label}</dd><small>{liveMarket && marketMetadata ? evidenceTimestamp(marketMetadata.retrievedAt) : "Separate from football updates"}</small></div>
-          <div><dt>AI explanation</dt><dd>{aiAvailability.label}</dd><small>{!canExplore ? "Waiting for a verified matchup" : aiAvailability.reason ? "Calculated forecasts still available" : "Optional grounded context"}</small></div>
+          <div><dt>Market data</dt><dd>{preview || !canExplore ? "Not applied" : marketAvailabilityState.label}</dd><small>{liveMarket && marketMetadata ? evidenceTimestamp(marketMetadata.retrievedAt) : "Separate from football updates"}</small></div>
+          <div><dt>AI explanation</dt><dd>{closed ? "Off" : aiAvailability.reason ? aiAvailability.label : hasAI ? "Selected" : !plan.canRank ? "Instant" : aiAvailability.label}</dd><small>{closed ? "No remaining games" : !canExplore ? "Waiting for a verified matchup" : aiAvailability.reason ? "Calculated forecasts still available" : !plan.canRank ? "All facts fit without AI" : "Optional grounded context"}</small></div>
         </dl>
-        {seasonState.pending.length ? <p className="status-notice" role="status">Kickoff has passed for Week {seasonState.pending.map((game) => game.week).join(", ")}. A final result is not verified, so scenarios are paused.</p> : datedScenario ? <p className="status-notice" role="status">{currentTime === null ? "Checking current football verification." : "Current football verification is unavailable. The record and scenarios use the dated snapshot shown here."}</p> : null}
+        {seasonState.pending.length ? <p className="status-notice" role="status">Results awaiting verification: {seasonState.pending.map((game) => "Week " + game.week).join(", ")}. This record stops at the last verified final. <a href="#replay">Try a historical replay</a>.</p> : datedScenario ? <p className="status-notice" role="status">This record uses the dated snapshot shown here. Current football verification is unavailable.</p> : null}
         {seasonState.byeWeek !== null ? <p><strong>Week {seasonState.byeWeek} is the Cowboys bye.</strong></p> : null}
-        {seasonState.nextGame ? <p className="next-matchup">Next scheduled: <strong>Week {seasonState.nextGame.week}, {seasonState.nextGame.opponentName}</strong> · {evidenceTimestamp(seasonState.nextGame.kickoffAt!)}</p> : null}
+        {seasonState.nextGame && seasonState.current ? <p className="next-matchup">Next scheduled: <strong>Week {seasonState.nextGame.week}, {seasonState.nextGame.opponentName}</strong> · {evidenceTimestamp(seasonState.nextGame.kickoffAt!)}</p> : null}
         <details className="source-details">
           <summary>Sources and update timing</summary>
-          <p>Football review policy: weekly, targeting Wednesday at 8 a.m. Central. The last successful refresh below is the evidence of an update. This is not a live scoreboard. Weekend results may remain pending until the next update.</p>
+          <p>Scheduled checks: daily at 8 a.m. Central through January 15, 2027. Scores appear after the official results and source data agree. If a feed is delayed, the next check retries automatically. This is not a live scoreboard.</p>
           {football.update.lastSuccessAt ? <p>Last successful hosted refresh: <time dateTime={football.update.lastSuccessAt}>{evidenceTimestamp(football.update.lastSuccessAt)}</time>.</p> : null}
-          {snapshot.manifest.coverage.rosterWeeksByTeam ? <p>Roster coverage follows each team&apos;s latest played week. Verified bye carryovers: {Object.entries(snapshot.manifest.coverage.rosterWeeksByTeam).filter(([, week]) => week < snapshot.manifest.coverage.rosterWeek).map(([team, week]) => `${team}: Week ${week}`).join(", ") || "none"}. A missing roster for a team that played still blocks the update.</p> : null}
+          {snapshot.manifest.coverage.rosterWeeksByTeam ? <p>Roster coverage follows each team&apos;s latest played week. Earlier rosters for byes or games not yet started: {Object.entries(snapshot.manifest.coverage.rosterWeeksByTeam).filter(([, week]) => week < snapshot.manifest.coverage.rosterWeek).map(([team, week]) => `${team}: Week ${week}`).join(", ") || "none"}. A missing roster for a team that played still blocks the update.</p> : null}
           <p>Last official result and schedule verification: <time dateTime={snapshot.season.verifiedAt}>{evidenceTimestamp(snapshot.season.verifiedAt)}</time>. Ratings include completed games through {snapshot.ratingsMetadata.trainedThrough}.</p>
           {snapshotFreshness ? <p>Snapshot age: {snapshotFreshness.message} This age check is separate from current verification.</p> : null}
           <p><a href="https://www.dallascowboys.com/schedule/" target="_blank" rel="noreferrer">Official Cowboys schedule and results</a> · <a href="https://www.nfl.com/teams/dallas-cowboys/" target="_blank" rel="noreferrer">NFL team record</a></p>
@@ -557,7 +608,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <details><summary>Remaining schedule ({seasonState.remaining.length}) and bye</summary>
             <p>Bye: Week {snapshot.season.byeWeeks.join(", ")}. Future dates remain subject to official schedule changes.</p>
             <table><caption>Games without a verified final result</caption><thead><tr><th>Week</th><th>Matchup</th><th>Date / status</th></tr></thead>
-              <tbody>{seasonState.remaining.map((game) => <tr key={game.id}><th scope="row">{game.week}</th><td>{game.venue === "home" ? "vs" : game.venue === "away" ? "at" : "neutral vs"} {game.opponentName}</td><td>{game.kickoffAt ? `${gameDate(game.date)}${gameProgress(game, currentTime ?? Date.parse(snapshot.season.verifiedAt)) === "result_pending" ? ": result pending" : ""}` : "TBD: kickoff not confirmed"}</td></tr>)}</tbody>
+              <tbody>{seasonState.remaining.map((game) => <tr key={game.id}><th scope="row">{game.week}</th><td>{game.venue === "home" ? "vs" : game.venue === "away" ? "at" : "neutral vs"} {game.opponentName}</td><td>{game.kickoffAt ? `${evidenceTimestamp(game.kickoffAt)}${gameProgress(game, currentTime) === "result_pending" ? ": result pending" : ""}` : "TBD: kickoff not confirmed"}</td></tr>)}</tbody>
             </table>
           </details>
         </div>
@@ -568,17 +619,17 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
         <div className="section-heading">
           <span className="section-number">01</span>
           <div>
-            <span className="eyebrow">Interactive forecast</span>
+            <span className="eyebrow">{preview ? "What-if preview only" : "Interactive forecast"}</span>
             <h2>Explore the matchup.</h2>
             <p id="scenario-disclaimer">Adjust hypothetical participation, not reported player availability. Actual results never change.</p>
-            <p className="scenario-context">Week {selectedGame.week} · {customAssumptions ? "Custom assumptions" : "All controls at 100%"} · {datedScenario ? `Dated football snapshot: ${gameDate(snapshot.asOf)}` : "Verified season results"}</p>
+            <p className="scenario-context">Week {selectedGame.week} · {customAssumptions ? "Custom assumptions" : "All controls at 100%"} · {preview ? `Last verified on ${snapshotDate}. No live odds or AI.` : "Verified season results"}</p>
           </div>
         </div>
 
-        <section className="market-summary" aria-label="Market snapshot" aria-busy={isRefreshingMarkets}>
+        {!preview && <section className="market-summary" aria-label="Market snapshot" aria-busy={isRefreshingMarkets}>
           <div className="market-summary-heading">
             <div><span className="eyebrow">Market comparison</span><h3>Odds for Week {selectedGame.week}</h3></div>
-            <button type="button" className="text-button" onClick={refreshMarkets} disabled={isRefreshingMarkets} aria-busy={isRefreshingMarkets}>{isRefreshingMarkets ? "Refreshing odds" : "Refresh odds"}</button>
+            <button type="button" className="text-button" onClick={refreshMarkets} disabled={isRefreshingMarkets || isExplaining} aria-busy={isRefreshingMarkets}>{isRefreshingMarkets ? "Refreshing odds" : "Refresh odds"}</button>
           </div>
           <dl className="market-values">
             <div><dt>Dallas moneyline</dt><dd>{effectiveGame.cowboysMoneyline === null ? marketAvailabilityState.missing : moneyline(effectiveGame.cowboysMoneyline)}</dd></div>
@@ -588,17 +639,18 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           </dl>
           <p className="market-feedback" role="status">{marketAvailabilityState.detail}</p>
           {marketRequestState !== "idle" && marketRequestState !== "loading" ? <details className="source-details"><summary>Market source and coverage</summary><p>{marketStatus}</p>{selectedMarketStatus ? <p>{selectedMarketStatus}</p> : null}</details> : null}
-        </section>
+        </section>}
         <div className="forecast-workspace">
           <div className="controls-column">
             <div className="forecast-live-summary" aria-label="Scenario summary">
-              <div><span>Dallas win · Week {selectedGame.week}</span><strong>{percent(displayedForecast.probability)} <small>{scenarioDeltaLabel} vs. baseline</small></strong><span>{datedScenario ? `Dated ${gameDate(snapshot.asOf)} · ` : ""}{displayedForecast.marketImplied === null ? "Football only" : "Market aware"}</span></div>
+              <div><span>Dallas win · Week {selectedGame.week}</span><strong>{percent(displayedForecast.probability)} <small>{scenarioDeltaLabel} vs. baseline</small></strong><span>{preview ? "Preview only · " : ""}{mix}</span></div>
               <a href="#scenario-result">Full result ↓</a>
             </div>
           <div className="control-panel">
             <div className="game-select">
               <label htmlFor="game-select">Select a Cowboys game</label>
               <select id="game-select" value={selectedGame.id} onChange={(event) => {
+                setRuntimeResult(null);
                 setSelectedGameId(event.target.value);
                 setFollowCurrent(false);
                 setControls((current) => ({ ...current, opponentStar: 100 }));
@@ -614,7 +666,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
 
             <div className="scenario-presets" role="group" aria-label="Example scenario assumptions">
               <span>Try an assumption</span>
-              <button type="button" onClick={() => { setControls({ ...defaultControls, quarterback: 50 }); setRuntimeResult(null); setRuntimeStatus("Quarterback 50% scenario loaded."); }}>Quarterback at 50%</button>
+              <button type="button" onClick={() => { setControls({ ...defaultControls, quarterback: 50 }); setRuntimeResult(null); setRuntimeStatus("Dak Prescott 50% scenario loaded."); }}>Dak Prescott at 50%</button>
               <button type="button" onClick={() => { setControls({ ...defaultControls, defense: 70, opponentStar: 70 }); setRuntimeResult(null); setRuntimeStatus("Two-sided 70% scenario loaded."); }}>Two-sided at 70%</button>
             </div>
             <fieldset className="scenario-controls" aria-describedby="scenario-disclaimer">
@@ -661,7 +713,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
               >
                 Reset scenario
               </button>
-              <button type="button" className="scenario-reset" onClick={() => { setFollowCurrent(true); setSelectedGameId(null); setControls(defaultControls); setRuntimeResult(null); setRuntimeStatus("Returned to the next matchup with baseline assumptions."); }}>Use current matchup</button>
+              <button type="button" className="scenario-reset" onClick={() => { setFollowCurrent(true); setSelectedGameId(null); setControls(defaultControls); setRuntimeResult(null); setRuntimeStatus("Returned to the next matchup with baseline assumptions."); }}>Use next matchup</button>
               <small>Dallas assumptions stay in place during manual matchup changes. Week transitions clear old assumptions. Scenarios are not saved across page loads.</small>
             </div>
 
@@ -680,26 +732,33 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
                 {displayedExplanation.mode === "ai" ? "AI context" : "Calculated"}
               </span>
             </div>
-            {displayedExplanation.mode === "ai" ? (
-              <p className="ai-boundary">Probability unchanged. Runtime AI selected grounded context for this comparison.</p>
-            ) : null}
-            <p className="result-context">{datedScenario ? `Dated football snapshot: ${gameDate(snapshot.asOf)}. Current verification is unavailable.` : "Based on verified season results."} {displayedForecast.marketImplied === null ? "Football only; paired market odds are not applied." : "Includes paired market odds."}</p>
-            <p className="explanation-summary">{displayedExplanation.summary}</p>
+            <p className="result-context">{preview ? `What-if only. Ratings from ${snapshotDate} exclude any unverified results.` : "Based on verified season results."} {displayedForecast.marketImplied === null ? "Football only; paired market odds are not applied." : "Includes paired market odds."}</p>
+            <p className="explanation-summary">{fixedSummary}</p>
             <section className="scenario-comparison" aria-labelledby="comparison-title">
               <h4 id="comparison-title">What changed from baseline</h4>
               <dl>
-                <div><dt>All controls at 100%</dt><dd>{(displayedForecast.baselineProbability * 100).toFixed(1)}%</dd></div>
-                <div><dt>Your scenario</dt><dd>{(displayedForecast.probability * 100).toFixed(1)}%</dd></div>
-                <div><dt>Change</dt><dd>{displayedForecast.scenarioDelta > 0 ? "+" : ""}{(displayedForecast.scenarioDelta * 100).toFixed(1)} pp</dd></div>
+                <div><dt>All controls at 100%</dt><dd>{percent(displayedForecast.baselineProbability)}</dd></div>
+                <div><dt>Your scenario</dt><dd>{percent(displayedForecast.probability)}</dd></div>
+                <div><dt>Change</dt><dd>{scenarioDeltaLabel}</dd></div>
               </dl>
-              <small>{displayedExplanation.mode === "ai" ? "Experimental AI-selected context" : "Default context"}. Same game and market evidence; only assumptions change.</small>
+              <ForecastBasis marketImplied={displayedForecast.marketImplied} controls={controls} opponentStarName={opponentLeader?.name} />
+              <div className="six-diff">
+                <p role="status">{preview ? "Football-only preview. No AI request." : plan.message}</p>
+                {hasAI && <p>Only the choice of facts can change. Code calculates the probability.</p>}
+                <ul>{comparisonCards.map(item => <li key={item.id}>{item.text}</li>)}</ul>
+                {hasAI && (plan.result === "different" || plan.result === "reordered") && (
+                  <details key={scenarioKey}>
+                    <summary>Compare with the instant default</summary>
+                    <ul>{defaultCards.map(item => <li key={item.id}>{item.text}</li>)}</ul>
+                  </details>
+                )}
+              </div>
             </section>
             <p className="essential-limits">Educational scenario only. Player effects are hand-set assumptions; the uncertainty band is illustrative, not a calibrated confidence interval.</p>
             <details className="forecast-details">
               <summary>How this forecast is calculated</summary>
               <p>Deterministic means the same evidence and assumptions produce the same calculated probability. AI can select explanatory context, but cannot change that probability.</p>
-              <ul>{comparisonCards.map((item) => <li key={item.id}>{item.text}</li>)}</ul>
-            <p className="contribution-note">Contributions below add to a 50% starting point. Units are percentage points (pp); display rounding can affect the sum.</p>
+            <p className="contribution-note">Contributions below add to a 50.0% starting point. Units are percentage points (pp); display rounding can affect the sum.</p>
             <div className="driver-list">
               {displayedExplanation.drivers.slice(0, 3).map((driver) => (
                 <div key={driver.label}>
@@ -718,31 +777,48 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
               <div className="result-evidence">
                 <span>Model {displayedForecast.modelVersion}</span>
                 <span>
-                  {liveMarket && marketMetadata
+                  {preview ? "Market data excluded from preview" : liveMarket && marketMetadata
                     ? `${marketMetadata.source} retrieved ${evidenceTimestamp(marketMetadata.retrievedAt)}`
                     : `nflverse market snapshot ${selectedGame.sourceUpdatedAt}`}
                 </span>
               </div>
             </div>
             </details>
-            <div className="runtime-action">
+            {!preview && <div className="runtime-action">
               <button
                 type="button"
                 className="primary-action dark"
                 onClick={explainForecast}
-                disabled={isExplaining || aiAvailability.reason !== null}
+                disabled={isExplaining || isRefreshingMarkets || aiAvailability.reason !== null || skipSelection}
                 aria-busy={isExplaining}
                 aria-describedby="explanation-status"
               >
-                {isExplaining ? "Generating explanation" : "Generate grounded explanation"}
+                {isExplaining ? "Selecting facts" : hasAI ? "Evidence selected" : "Prioritize facts with AI"}
               </button>
               <small id="explanation-status" role="status">{visibleRuntimeStatus}</small>
-            </div>
-            {runtimeResult?.key === scenarioKey && (
+            </div>}
+            <section className="reliability-receipt" id="scenario-evidence" aria-labelledby="calculation-title">
+              <div className="reliability-heading">
+                <div><span className="eyebrow">Runtime evidence · Week {selectedGame.week}</span><h4 id="calculation-title">Dallas vs. {selectedGame.opponentName}</h4></div>
+                <span className={mathMatches ? "validation-badge passed" : "validation-badge failed"}>{mathMatches ? "Math reconciled" : "Check calculation"}</span>
+              </div>
+              <dl className="reliability-grid">
+                {displayedForecast.drivers.map(driver => <div key={driver.label}>
+                  <dt>{driver.label.replace(" contribution", "")}</dt><dd>{driver.impact > 0 ? "+" : ""}{driver.impact.toFixed(2)} pp</dd>
+                </div>)}
+                <div><dt>Model</dt><dd>{displayedForecast.modelVersion}</dd></div>
+                <div><dt>Market input</dt><dd>{displayedForecast.marketImplied === null ? "Excluded" : liveMarket ? "Cached quotes" : "Snapshot"}</dd></div>
+                <div><dt>Football review</dt><dd>{evidenceTimestamp(snapshot.season.verifiedAt)}</dd></div>
+              </dl>
+              <p className="receipt-id">Snapshot <code>{snapshot.dataVersion}</code>. The check adds the model contributions to 50.0% before rounding. It does not measure prediction accuracy.</p>
+              {!runtimeResult && <p className="receipt-id">{isExplaining ? "AI explanation pending. The calculation remains local." : "Local calculation. No AI output used."}</p>}
+              <a className="receipt-id" href="#runtime-evidence">See recorded explanation outcomes</a>
+            </section>
+            {runtimeResult && (
               <section className="reliability-receipt" aria-labelledby="reliability-title">
                 <div className="reliability-heading">
                   <div>
-                    <span className="eyebrow">Runtime evidence</span>
+                    <span className="eyebrow">Optional explanation</span>
                     <h4 id="reliability-title">AI reliability receipt</h4>
                   </div>
                   <span className={`validation-badge ${
@@ -768,15 +844,15 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
                   </div>
                   <div>
                     <dt>Model</dt>
-                    <dd>{runtimeResult.reliability?.model ?? "No model call"}</dd>
+                    <dd>{runtimeResult.accounting === "none" ? "No model call" : runtimeResult.reliability?.model ?? "Unknown"}</dd>
                   </div>
                   <div>
                     <dt>Latency</dt>
                     <dd>{latencyLabel(runtimeResult.reliability?.latencyMs)}</dd>
                   </div>
                   <div>
-                    <dt>Token use</dt>
-                    <dd>{tokenLabel(runtimeResult.reliability)}</dd>
+                    <dt>{runtimeResult.accounting === "reserve" ? "Reported tokens" : "Token use"}</dt>
+                    <dd>{runtimeResult.accounting === "none" ? "No model call" : runtimeResult.accounting === "reserve" && !runtimeResult.reliability?.inputTokens && !runtimeResult.reliability?.outputTokens ? "Not reported" : tokenLabel(runtimeResult.reliability)}</dd>
                   </div>
                   <div>
                     <dt>Prompt</dt>
@@ -795,21 +871,21 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
                     <dd>{runtimeResult.reliability?.forecastVersion ?? displayedForecast.modelVersion}</dd>
                   </div>
                   <div>
-                    <dt>Estimated request cost</dt>
+                    <dt>{runtimeResult.accounting === "reserve" ? "Budget reserve" : "Estimated request cost"}</dt>
                     <dd>{costLabel(runtimeResult.reliability?.estimatedCostUsd)}</dd>
                   </div>
                   <div>
-                    <dt>Fallback reason</dt>
+                    <dt>Outcome detail</dt>
                     <dd>
                       {runtimeResult.reliability?.fallbackReasonCode
-                        ? <code>{runtimeResult.reliability.fallbackReasonCode}</code>
-                        : "None"}
+                        ? runtimeResult.fallbackReason ?? reliabilityLabel(runtimeResult.reliability.fallbackReasonCode)
+                        : "AI explanation validated"}
                     </dd>
                   </div>
                   <div>
                     <dt>Source freshness</dt>
                     <dd>
-                      {liveMarket && marketMetadata
+                      {runtimeResult.reliability?.mode === "rejected" ? "Request rejected" : liveMarket && marketMetadata
                         ? `Current market • ${evidenceTimestamp(marketMetadata.retrievedAt)}`
                         : `Baseline snapshot • ${runtimeResult.reliability?.sourceUpdatedAt ?? selectedGame.sourceUpdatedAt}`}
                     </dd>
@@ -819,6 +895,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
                     <dd>Enforced • educational analytics only</dd>
                   </div>
                 </dl>
+                {runtimeResult.accounting === "reserve" && <p className="receipt-id">Usage or reconciliation was incomplete. This amount is a safety reserve, not confirmed spend. Token counts may be partial.</p>}
                 {runtimeResult.reliability?.requestId && (
                   <p className="receipt-id">Request <code>{runtimeResult.reliability.requestId}</code></p>
                 )}
@@ -830,12 +907,12 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
 
       </> : <section className="season-state forecast-unavailable" id="forecast" aria-labelledby="forecast-paused-title" tabIndex={-1}>
         <span className="eyebrow">Interactive forecast</span>
-        <h2 id="forecast-paused-title">Forecast paused for verification</h2>
-        <p>{seasonState.status === "complete" ? "The regular season is complete." : "A completed result or upcoming kickoff needs verification before a pregame forecast is available."} The last verified football snapshot remains available.</p>
-        <a href="#evidence">Inspect the source status</a>
+        <h2 id="forecast-paused-title">{waitingLabel}</h2>
+        <p>{closed ? "All 17 regular-season results are recorded." : "New forecasts require verified results and a confirmed kickoff."} You can still compare the football model and the market in three past games.</p>
+        <a href="#replay">Replay a game</a>
       </section>}
 
-      <FantasyShowcase football={football} now={currentTime} readFailed={footballReadFailed} />
+      <FantasyShowcase receiptId={receiptId} football={football} now={currentTime} readFailed={footballReadFailed} />
 
       <section className="players-section" id="players">
         <div className="section-heading compact">
@@ -870,7 +947,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
         <div className="cowboys-heading">
           <span className="eyebrow">Featured Cowboys</span>
           <h3>{snapshot.season.year} roster snapshot</h3>
-          <p>Regular-season stats to date. Verified {snapshot.asOf}. <a href="https://www.dallascowboys.com/team/stats/" target="_blank" rel="noreferrer">Official Cowboys stats</a></p>
+          <p>Regular-season totals verified {snapshotDate}. Roster labels reflect Week {snapshot.manifest.coverage.rosterWeeksByTeam?.DAL ?? snapshot.manifest.coverage.rosterWeek}, not next-game availability. <a href="https://www.dallascowboys.com/team/stats/" target="_blank" rel="noreferrer">Official Cowboys stats</a></p>
         </div>
         <div className="player-grid">
           {snapshot.players.map((player) => (
@@ -894,9 +971,9 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
             <span className="eyebrow">Model audit</span>
             <h2>Measure the forecast against the market.</h2>
             <p>
-              The baseline is tested walk-forward on a <span aria-hidden="true">2024-2025</span>
-              <span className="sr-only">2024 to 2025</span> holdout so each prediction uses only
-              information available before that game.
+              The <span aria-hidden="true">2024-2025</span>
+              <span className="sr-only">2024 to 2025</span> backtest updates Elo after each game.
+              Historical market prices lack exact quote times, so this is a retrospective comparison.
             </p>
           </div>
         </div>
@@ -927,10 +1004,11 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <strong>What the backtest says</strong>
           <p>
             The market-aware baseline improves on football-only Elo, but it does not outperform the market itself.
-            That limitation stays visible instead of being turned into a false claim of betting edge.
+            The product question is whether people can understand what changed and why.
           </p>
           <details className="forecast-details"><summary>Backtest methodology</summary><small>{snapshot.backtest.method}</small></details>
         </div>
+        {canExplore && <Replay data={replay} />}
       </section>
 
       <section className="case-study-section" id="case-study">
@@ -938,10 +1016,18 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <span className="section-number">04</span>
           <div>
             <span className="eyebrow">Technical product management</span>
-            <h2>Product judgment, made inspectable.</h2>
+            <h2>What I changed after a live test</h2>
             <p>
-              The showcase evidence is not the forecast alone. It is the set of product decisions
-              that makes the experience useful, measurable, affordable, and safe to release.
+              On December 16, 2026, I compared a validated AI response with the default Dallas vs. Rams view.
+              Both showed 33.8% and the same three facts in the same order. The AI request took 7.953 seconds and cost an estimated $0.000863.
+              The forecast now skips the request when every fact already fits. One test motivated the decision;
+              the value of ranking a larger set is still open.{" "}
+              <a className="six-study-link" href="#synthetic-research">Compare the separate synthetic pilot.</a>
+            </p>
+            <p>
+              When the team schedule marked an overtime result FINAL/OT, the importer stopped.
+              I kept the score checks, added tests for overtime and conflicting results, and gave
+              visitors a replay they can use while the next forecast waits for verified data.
             </p>
           </div>
         </div>
@@ -965,7 +1051,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
             <span className="eyebrow">AI evaluation release gate</span>
             <h3 id="eval-proof-title">17 of 17 expected outcomes detected.</h3>
             <p>
-              Evaluation v1.1.0 covers contract integrity and grounded comparison selection.
+              Evaluation v1.1.1 covers contract integrity and grounded comparison selection.
               These are offline safety checks, not proof of user comprehension. The July 27, 2026 live
               scorecard passed four of four AI and deterministic cases under the earlier contract;
               that historical sample does not validate this candidate.
@@ -1000,6 +1086,11 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
                 <th scope="row">AI explains but does not invent probability</th>
                 <td>Less autonomy, stronger numerical integrity</td>
                 <td>Versioned forecast function, structured output, and binary evals</td>
+              </tr>
+              <tr>
+                <th scope="row">Keep the weight outside the three selected facts</th>
+                <td>One fixed line preserves the explanation when several players change</td>
+                <td><a className="six-study-link" href="#synthetic-research">Synthetic study and 63 scenario checks</a></td>
               </tr>
               <tr>
                 <th scope="row">Anonymous exploration</th>
@@ -1076,7 +1167,7 @@ export default function FootballLab({ initialFootballState }: { initialFootballS
           <p>
             Model version: {displayedForecast.modelVersion}. Football snapshot: {selectedGame.sourceUpdatedAt}.
             {" "}
-            Market evidence: {liveMarket && marketMetadata
+            Market evidence: {preview || !canExplore ? "Not applied" : liveMarket && marketMetadata
               ? `${marketMetadata.source}, retrieved ${evidenceTimestamp(marketMetadata.retrievedAt)}`
               : `bundled snapshot captured ${selectedGame.sourceUpdatedAt}`}.
           </p>

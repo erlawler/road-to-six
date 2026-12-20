@@ -9,3 +9,7 @@ export function fantasyImpactForContext(context: FantasyContext, now?: number): 
   status: "current" | "unavailable"; cards: FantasyImpactCard[];
   checkedAt: string; expiresAt: string; reasons: string[]; notice: string;
 };
+import type { UsageComparison, UsagePlayer } from "./player-usage.mjs";
+export function workloadImpact(usage: UsageComparison | null, context: FantasyContext, now: number): Array<{
+  player: UsagePlayer; metric: "targets" | "carries"; total: number; baseline: number; scenario: number; delta: number;
+}>;

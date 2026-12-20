@@ -14,5 +14,6 @@ export function cowboysSeasonState<T extends SeasonGame>(snapshot: SeasonSnapsho
   record: { wins: number; losses: number; ties: number };
   calendarWeek: number | null; byeWeek: number | null; nextGame: T | null;
   status: "complete" | "results_pending" | "upcoming" | "schedule_unconfirmed"; current: boolean;
+  reviewCurrent: boolean; previewOnly: boolean; awaitingFinalKickoff: boolean;
 };
 export function scenarioContextKey(snapshot: { dataVersion: string }, state: { calendarWeek: number | null; nextGame: { id: string } | null; status: string }): string;

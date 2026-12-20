@@ -33,7 +33,7 @@ const contract = {
 
 const validAIExplanation = {
   comparisonEvidenceIds: ["baseline_change", "control_quarterback"],
-  summary: "Dallas has a 55% model probability in this scenario.",
+  summary: "Dallas has a 55.0% model probability in this scenario.",
   drivers,
   uncertainty,
   disclaimer: "Educational analytics only. This product does not recommend a bet or stake.",
@@ -53,7 +53,7 @@ const validFallbackOutput = {
   fallbackReason: "Monthly AI budget is unavailable or exhausted",
   explanation: {
     mode: "deterministic",
-    summary: "The model assigns Dallas a 55% win probability against New York.",
+    summary: "The model assigns Dallas a 55.0% win probability against New York.",
     drivers,
     uncertainty,
     disclaimer: "Educational analytics only. This product does not recommend a bet or stake.",

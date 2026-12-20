@@ -62,6 +62,7 @@ export function isApprovedOpenAIModel(model: unknown): model is ApprovedOpenAIMo
 export type ForecastExplanationGame = {
   week: number;
   opponentName: string;
+  opponentStarName?: string;
 };
 
 export type ForecastExplanationRequestInput = {

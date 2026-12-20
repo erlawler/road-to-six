@@ -15,7 +15,7 @@
 
 The product demonstrates how I frame an ambiguous problem, choose the right boundary between deterministic software and frontier AI, integrate governed data sources, define measurable quality gates, and move a product from concept to a governed public release.
 
-> **Evidence status, September 7, 2026:** Public production remains Sites version 16 at main commit `57b170f`. This branch contains an undeployed flagship reliability candidate. July release checks and the four-scenario AI scorecard below are historical evidence, not current health assertions. The September audit identified data freshness, explanation clarity, and documentation gaps; candidate verification is recorded separately in the [September candidate release review](docs/flagship-candidate-2026-09-07.md). No human usability testing or observed adoption is claimed.
+> **Production observation, December 16, 2026:** Sites v32 served a 33.8% Dallas forecast against Los Angeles. One validated explanation selected the same three facts in the same order as the default. It took 7.953 seconds, with an estimated cost of $0.000863. The preceding logged request used a fallback. These two observations do not establish reliability, adoption or comprehension. [Inspect the current product](https://road-to-six-erl.erlrickylre.chatgpt.site/#ai-decisions) or [read the proposed research protocol](docs/usability-session-kit.md). July and September results below are historical evidence. The [September review](docs/flagship-candidate-2026-09-07.md) describes an undeployed release candidate at that time, not current production.
 
 ## Technical product management and frontier AI showcase
 
