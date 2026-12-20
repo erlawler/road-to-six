@@ -22,7 +22,7 @@ export function SelectionResults() {
   return <article className="runtime-evidence selection-results" id="selection-results" aria-labelledby="selection-title">
     <p className="eyebrow">Model comparison · December 20, 2026</p>
     <h3 id="selection-title">Did AI choose more useful facts?</h3>
-    <p><strong>The free ranking found 8 of 8 target facts.</strong> The original rule found 6. I revised it after reviewing these four examples, so this is a replay. Both models preserved the forecast. Human comprehension remains untested.</p>
+    <p><strong>The free ranking found 8 of 8 target facts.</strong> The original rule found 6. I revised it after reviewing these four examples, so this is a replay. Both models preserved the forecast. Human comprehension is still untested.</p>
     <div className="selector-cards">
       {report.paths.slice(0,-1).map((path,i) => <div key={path.name}>
         <h4>{path.name}</h4>
