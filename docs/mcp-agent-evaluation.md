@@ -37,6 +37,10 @@ The task was to establish whether Dallas had a verified matchup, compare recent 
 
 These are concise reconstructions from the observations. The stored extracts include the tool, argument, timestamp, elapsed client time, status and selected public fields. The team equality flag records the comparison performed during collection. The raw player tables are not archived in this trace. The dashboard’s recorded AI request totals were unchanged across the two reads. That observation alone does not establish causality or uptime.
 
+## Production verification after the fix
+
+[Release #41](https://github.com/erlawler/road-to-six/pull/41) published Sites v37 at 21:48:22 UTC. Six additional reads at 21:48:48 to 21:48:57 used the same snapshot while the result remained pending. Health was degraded. The matchup, both usage requests, comparison and venue requests were unavailable with no residual game objects. The public dashboard also withheld the current matchup. These six reads verify the repair and do not change the original twelve observations.
+
 ## How to reproduce the checks
 
 With dependencies installed, run `npm run build` and `npm run eval:agent`. The command needs no provider key or network. It verifies the observations, runs negative controls, then sends the six JSON-RPC requests to the compiled Worker in each state. It does not repeat live traffic.

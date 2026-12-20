@@ -26,7 +26,7 @@ function PregameScoreboard({ report }: { report?:Prospective }) {
         {(["football","market","blend"] as const).map(key => <div key={key}><dt>{key === "football" ? "Football" : key === "market" ? "Market" : "Blend"} Brier</dt><dd>{report[key] === null ? "Pending" : numberLabel(report[key],4)}</dd></div>)}
       </dl>
       <p>Lower Brier is better. The three scores use the same games with paired prices. A tie counts as half a win. A small sample cannot establish an advantage.</p>
-      {!report.available && <p role="status">Showing the published receipt only. Additional stored observations are unavailable or the first eligible refresh has not run.</p>}
+      {!report.available && <p role="status">The additional observation store is unavailable. Only the published receipt is shown.</p>}
       {report.invalid > 0 && <p role="status">Excluded {report.invalid} invalid or duplicate observations.</p>}
       {report.games.map(game => <details className="showcase-trace" key={game.kickoffAt + game.opponent}>
         <summary>Week {game.week} · {game.opponent} · Dallas {formatProbability(game.blend)} · {game.outcome === null ? "Unscored" : game.outcome === 1 ? "Win" : game.outcome === 0 ? "Loss" : "Tie"}</summary>
@@ -88,9 +88,11 @@ function SimulatedChecks() {
 }
 
 export function ReliabilityTower({ health, loading, error, onRefresh }: { health: SourceHealthView | null; loading: boolean; error: string | null; onRefresh: () => void }) {
+  const stop = health?.trace.find(item=>item.step==="Verify current league week" && item.status==="unavailable");
   return <section className="showcase-reliability" id="reliability" aria-labelledby="dashboard-title">
-    <div className="section-heading compact"><span className="section-number">LIVE</span><div><span className="eyebrow">AI Reliability Dashboard</span><h2 id="dashboard-title">Trace the evidence behind the answer.</h2><p>This control tower reads the saved production snapshot and its latest refresh outcome. It does not estimate a history we have not measured.</p></div></div>
+    <div className="section-heading compact"><span className="section-number">LIVE</span><div><span className="eyebrow">AI Reliability Dashboard</span><h2 id="dashboard-title">Trace the evidence behind the answer.</h2><p>Inspect the saved production snapshot and its latest refresh outcome. See when AI fell back to a calculated answer and compare all three approaches in a fixed test.</p></div></div>
     <div className="showcase-read-bar"><p><span className={`evidence-badge ${!health || health.status !== "current" ? "warning" : ""}`}>{loading ? "Reading source health" : health ? `${health.status} source health` : "Source health unavailable"}</span><span>Observed: {evidenceTime(health?.observedAt)}</span></p><button type="button" className="showcase-read-button" onClick={onRefresh} disabled={loading}>{loading ? "Reading…" : "Recheck evidence"}</button></div>
+    {stop && <p className="usage-tie"><strong>Matchup check.</strong> {stop.detail}</p>}
     {error ? <p role="status" className="showcase-unavailable">{error}</p> : null}
     <div className="reliability-summary-grid production-health-grid">
       <article><span>Latest football refresh</span><strong>{health?.latestOutcome ?? "Not verified"}</strong><p>Last success: {evidenceTime(health?.lastSuccessAt)}<br />Last attempt: {evidenceTime(health?.lastAttemptAt)}</p></article>

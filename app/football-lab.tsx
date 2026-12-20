@@ -547,7 +547,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
             {canExplore ? <strong>Dallas {seasonState.record.wins}-{seasonState.record.losses}-{seasonState.record.ties} · {snapshotDate}</strong> :
               <strong>{waitingLabel}</strong>}
             <a href="#evidence">Check sources</a>
-            <a href="#synthetic-research">Synthetic research</a>
+            <a href="#selection-results">Compare AI models</a>
             {canExplore && <a href="#replay">Replay a game</a>}
           </div>
         </div>

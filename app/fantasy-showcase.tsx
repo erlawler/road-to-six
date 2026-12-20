@@ -9,6 +9,7 @@ import { comparePlayerUsage, type UsageComparison } from "@/lib/player-usage.mjs
 import type { GameWeather } from "@/lib/game-weather.mjs";
 import { UsageComparisonView, UsageWhatIf } from "./usage-showcase";
 import { ReliabilityTower, GameDayContext, type SourceHealthView } from "./source-showcase";
+import { watchEvidenceLink } from "@/lib/evidence-link.mjs";
 import { evidenceTime } from "./showcase-format";
 
 type ShowcaseRead = {
@@ -23,9 +24,18 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
   const [loading, setLoading] = useState(true);
   const [readNumber, setReadNumber] = useState(0);
   const lastReadAt = useRef(0);
+  const entryLink = useRef<ReturnType<typeof watchEvidenceLink>>(null);
+  useEffect(() => {
+    const watcher = watchEvidenceLink(window);
+    entryLink.current = watcher;
+    return () => watcher?.cancel();
+  }, []);
+  useEffect(() => {
+    if (!loading) entryLink.current?.align();
+  }, [loading]);
   const state = cowboysSeasonState(football.snapshot, now ?? Date.parse(football.snapshot.season.verifiedAt));
   const game = football.snapshot.schedule.find((item) => item.week === state.calendarWeek);
-  const verified = now !== null && state.current && !readFailed && !["failed", "unavailable"].includes(football.update.status);
+  const verified = now !== null && state.current && !readFailed && football.update.status === "ready" && Date.parse(football.update.lastSuccessAt ?? "") <= now;
   const currentContext: FantasyContext = { season: football.snapshot.season.year, week: state.calendarWeek ?? 0, cowboysTeam: "DAL", opponentTeam: game?.opponent ?? "", opponentName: game?.opponentName, kickoffAt: game?.kickoffAt ?? "", verified, bye: state.byeWeek !== null };
   const impact = fantasyImpactForContext(currentContext, now ?? Number.NaN);
 
