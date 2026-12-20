@@ -1,4 +1,3 @@
-import snapshot from "../app/data/nfl-snapshot.json" with { type: "json" };
 import pregame from "../app/data/pregame-first.json" with { type: "json" };
 import { calculateForecast, DEFAULT_CONTROLS } from "../lib/forecast.mjs";
 import { buildComparisonEvidence, defaultComparisonSelection, validateComparisonSelection } from "../lib/scenario-comparison.mjs";
@@ -15,11 +14,11 @@ export const selectionCases = [
 export const selectionModels = ["gpt-5.6-luna", "gpt-5.6-sol"];
 export function selectionInput(index) {
   const spec = selectionCases[index];
-  const game = snapshot.schedule.find(g => g.id === pregame.gameId);
-  if (!spec || !game || !verifyObservation(pregame) || game.venue !== pregame.venue || game.opponent !== pregame.opponent) {
+  if (!spec || !verifyObservation(pregame) || pregame.gameId !== "2026_15_DAL_LA") {
     throw Error("Benchmark input unavailable");
   }
-  const context = { ...game, cowboysMoneyline: spec.removeMarket ? null : pregame.dallasLine,
+  const context = { id: pregame.gameId, week: pregame.week, opponentName: "Los Angeles Rams",
+    opponent: pregame.opponent, venue: pregame.venue, cowboysMoneyline: spec.removeMarket ? null : pregame.dallasLine,
     opponentMoneyline: spec.removeMarket ? null : pregame.opponentLine, sourceUpdatedAt: pregame.sourceChecked };
   const controls = { ...DEFAULT_CONTROLS, ...spec.values };
   const ratings = { DAL: pregame.dallasElo, [pregame.opponent]: pregame.opponentElo };

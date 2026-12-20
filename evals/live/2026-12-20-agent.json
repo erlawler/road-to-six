@@ -1,0 +1,244 @@
+[
+  {
+    "snapshot": "nflverse-2026-12-20-dfc6307b0795",
+    "observedAt": "2026-12-20T21:15:41.185Z",
+    "coverage": "passed",
+    "health": "current",
+    "matchStatus": "verified",
+    "verifiedAt": "2026-12-20T14:01:12.045Z",
+    "game": "2026_15_DAL_LA",
+    "record": {
+      "wins": 5,
+      "losses": 8,
+      "ties": 0
+    },
+    "kickoffAt": "2026-12-20T21:25:00.000Z",
+    "attempts": 3,
+    "validated": 2,
+    "fallbacks": 1,
+    "usage": "available",
+    "usageSource": "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv",
+    "lookback": 3,
+    "teamChecks": [
+      {
+        "status": "available",
+        "team": "DAL",
+        "weeks": [
+          11,
+          12,
+          13
+        ],
+        "players": 14,
+        "match": true,
+        "leader": "CeeDee Lamb",
+        "maxPpr": 71.5
+      },
+      {
+        "status": "available",
+        "team": "LA",
+        "weeks": [
+          12,
+          13,
+          14
+        ],
+        "players": 15,
+        "match": true,
+        "leader": "Blake Corum",
+        "maxPpr": 53.6
+      }
+    ],
+    "leaders": [
+      {
+        "team": "DAL",
+        "name": "CeeDee Lamb",
+        "totalPpr": 71.5
+      },
+      {
+        "team": "LA",
+        "name": "Blake Corum",
+        "totalPpr": 53.6
+      }
+    ],
+    "weather": {
+      "game": "2026_15_DAL_LA",
+      "status": "current",
+      "venue": "SoFi Stadium",
+      "roof": "fixed canopy",
+      "forecast": "current",
+      "alerts": "current",
+      "periodStart": "2026-12-20T21:00:00.000Z",
+      "periodEnd": "2026-12-20T22:00:00.000Z"
+    },
+    "calls": [
+      {
+        "name": "get_source_health",
+        "args": {},
+        "at": "2026-12-20 21:15:39 UTC",
+        "ms": 1867,
+        "err": false,
+        "status": "current",
+        "gameObject": null
+      },
+      {
+        "name": "get_current_matchup",
+        "args": {},
+        "at": "2026-12-20 21:15:39 UTC",
+        "ms": 1652,
+        "err": false,
+        "status": "verified",
+        "gameObject": "2026_15_DAL_LA"
+      },
+      {
+        "name": "compare_players",
+        "args": {},
+        "at": "2026-12-20 21:15:46 UTC",
+        "ms": 550,
+        "err": false,
+        "status": "available",
+        "gameObject": null
+      },
+      {
+        "name": "get_player_usage",
+        "args": {
+          "team": "DAL"
+        },
+        "at": "2026-12-20 21:15:46 UTC",
+        "ms": 833,
+        "err": false,
+        "status": "available",
+        "gameObject": null
+      },
+      {
+        "name": "get_player_usage",
+        "args": {
+          "team": "opponent"
+        },
+        "at": "2026-12-20 21:15:46 UTC",
+        "ms": 533,
+        "err": false,
+        "status": "available",
+        "gameObject": null
+      },
+      {
+        "name": "get_game_day_context",
+        "args": {},
+        "at": "2026-12-20 21:15:46 UTC",
+        "ms": 1787,
+        "err": false,
+        "status": "current",
+        "gameObject": null
+      }
+    ],
+    "sitesVersion": 33
+  },
+  {
+    "snapshot": "nflverse-2026-12-20-dfc6307b0795",
+    "observedAt": "2026-12-20T21:25:19.985Z",
+    "coverage": "passed",
+    "health": "degraded",
+    "matchStatus": "unavailable",
+    "verifiedAt": "2026-12-20T14:01:12.045Z",
+    "game": "2026_15_DAL_LA",
+    "record": {
+      "wins": 5,
+      "losses": 8,
+      "ties": 0
+    },
+    "kickoffAt": "2026-12-20T21:25:00.000Z",
+    "attempts": 3,
+    "validated": 2,
+    "fallbacks": 1,
+    "usage": "unavailable",
+    "teamChecks": [
+      {
+        "status": "unavailable",
+        "team": null,
+        "weeks": null,
+        "players": null,
+        "match": null,
+        "leader": null,
+        "maxPpr": null
+      },
+      {
+        "status": "unavailable",
+        "team": null,
+        "weeks": null,
+        "players": null,
+        "match": null,
+        "leader": null,
+        "maxPpr": null
+      }
+    ],
+    "weather": {
+      "game": null,
+      "status": "unavailable",
+      "venue": null,
+      "roof": null,
+      "forecast": null,
+      "alerts": null,
+      "periodStart": null,
+      "periodEnd": null
+    },
+    "calls": [
+      {
+        "name": "get_source_health",
+        "args": {},
+        "at": "2026-12-20 21:25:19 UTC",
+        "ms": 686,
+        "err": false,
+        "status": "degraded",
+        "gameObject": null
+      },
+      {
+        "name": "get_current_matchup",
+        "args": {},
+        "at": "2026-12-20 21:25:19 UTC",
+        "ms": 627,
+        "err": false,
+        "status": "unavailable",
+        "gameObject": "2026_15_DAL_LA"
+      },
+      {
+        "name": "compare_players",
+        "args": {},
+        "at": "2026-12-20 21:25:28 UTC",
+        "ms": 513,
+        "err": false,
+        "status": "unavailable",
+        "gameObject": "2026_15_DAL_LA"
+      },
+      {
+        "name": "get_player_usage",
+        "args": {
+          "team": "DAL"
+        },
+        "at": "2026-12-20 21:25:28 UTC",
+        "ms": 838,
+        "err": false,
+        "status": "unavailable",
+        "gameObject": "2026_15_DAL_LA"
+      },
+      {
+        "name": "get_player_usage",
+        "args": {
+          "team": "opponent"
+        },
+        "at": "2026-12-20 21:25:28 UTC",
+        "ms": 513,
+        "err": false,
+        "status": "unavailable",
+        "gameObject": "2026_15_DAL_LA"
+      },
+      {
+        "name": "get_game_day_context",
+        "args": {},
+        "at": "2026-12-20 21:25:28 UTC",
+        "ms": 897,
+        "err": false,
+        "status": "unavailable",
+        "gameObject": "2026_15_DAL_LA"
+      }
+    ],
+    "sitesVersion": 36
+  }
+]

@@ -4,7 +4,7 @@
 
 Road to Six demonstrates a production-minded AI pattern: deterministic software calculates the forecast, and runtime AI explains that result under an enforceable contract. The model cannot invent or change the probability. The application also remains useful when the AI provider, market-data provider, or monthly AI budget is unavailable.
 
-This separation is the central technical product decision. The deployed closed-set pathway demonstrates tool orchestration and contract enforcement. Whether an additional AI selection of relevant evidence improves human comprehension is a hypothesis for the September candidate and its [comparison protocol](usability-session-kit.md), not an established benefit. Production remains Sites version 16 at main commit `57b170f`; candidate changes are undeployed.
+The [December comparison](selection-comparison.md) found that neither paid model exceeded the local rule on the four-case relevance key. Instant evidence remains the default. The [agent evaluation](mcp-agent-evaluation.md) covers a separate question about stopping when a matchup is unavailable. The [human protocol](usability-session-kit.md) remains open. See the [release record](../RELEASE_NOTES.md) for deployed versions.
 
 ## Cross-provider applicability
 
@@ -100,9 +100,9 @@ sequenceDiagram
 
 | Concern | Deterministic application | Runtime AI |
 |---|---|---|
-| Win probability | Calculates football-only and market-aware probabilities with `elo-market-v1.1.0`. | Must reproduce the returned probability unchanged. |
+| Win probability | Calculates football-only and market-aware probabilities with `elo-market-v1.2.0`. | Must reproduce the returned probability unchanged. |
 | Market signal | Removes vig within each sportsbook and uses the median sportsbook probability. | Explains the relationship between the model and market evidence. |
-| Scenario effects | Applies documented participation adjustments for Cowboys and opponent signals. | Production reproduces exact evidence. The candidate tests selection and ordering of 1 to 3 approved evidence IDs. The application renders canonical fact cards and retains the deterministic factual contract. |
+| Scenario effects | Applies documented participation adjustments for Cowboys and opponent signals. | The model may select and order one to three approved evidence IDs. The application renders canonical fact cards and retains the deterministic factual contract. |
 | Evidence | Selects the source snapshot, trusted market record, model version, and timestamp. | Names evidence supplied by the application. |
 | Uncertainty | Returns an illustrative bounded range and explicit limitations. | Explains uncertainty and missing context. |
 | Responsible use | Blocks client market overrides and prohibits betting actions in the product contract. | Must not recommend a bet, stake, payout, sportsbook, or action. |
@@ -128,7 +128,7 @@ sequenceDiagram
 5. Only explicitly priced GPT-5.6 model configurations may reach the provider. Unsupported configuration serves the deterministic fallback.
 6. The AI path reserves cost in D1 before a provider call and reconciles actual token usage after success.
 7. The application limit cannot exceed $9.50, leaving a $0.50 margin beneath the separately configured $10 OpenAI project maximum.
-8. Input context and output tokens are bounded. Historical v16 limited the two responses to 300 and 500 output tokens. The September candidate allows 300 and 1,200 so the expanded exact-evidence contract can fit, and derives the conservative reservation from both configured limits. Luna retains its $0.025 minimum reservation; Terra reserves $0.0305 and Sol or the GPT-5.6 alias reserves $0.055 under the existing input allowance.
+8. Input context and output tokens are bounded. Historical v16 limited the two responses to 300 and 500 output tokens. The December build allows 300 and 1,200 so the expanded exact-evidence contract can fit, and derives the conservative reservation from both configured limits. Luna retains its $0.025 minimum reservation; Terra reserves $0.0305 and Sol or the GPT-5.6 alias reserves $0.055 under the existing input allowance.
 9. Failed AI calls and missing or invalid provider usage retain the conservative reservation instead of understating possible spend.
 10. Missing credentials, unsupported models, exhausted request capacity, exhausted budget, provider timeout, malformed output, policy failure, or quota failure all return the deterministic explanation or a bounded rejection with a reason code.
 11. Only post-reservation AI outcomes record bounded operational metadata for model, version, validation, latency, tokens, estimated cost, source freshness, and fallback reason.
@@ -161,12 +161,12 @@ The displayed uncertainty range is an illustrative fixed-width sensitivity band,
 
 ## Current limitations
 
-- A four-scenario live scorecard passed every Runtime AI and deterministic case. Runtime AI returned in AI mode with no fallback, averaged 3,568 ms, and used an estimated $0.013118 total in this bounded sample.
+- The historical July four-scenario live scorecard passed every Runtime AI and deterministic case. Runtime AI returned in AI mode with no fallback, averaged 3,568 ms, and used an estimated $0.013118 total in this bounded sample.
 - Runtime AI is intentionally closed-set: the server owns the summary and disclaimer, and only exact validated drivers, uncertainty, probability, model version, and source date can reach the interface.
 - The shared anonymous request limit protects cost but is not identity-based and does not provide per-user fairness.
 - During prolonged AI misconfiguration, one global request-window row can remain per five-minute bucket until the next budgeted AI outcome cleans expired rows, bounded to 288 rows daily.
 - The market-aware model is a documented showcase baseline and does not establish a predictive edge.
-- Product KPI targets remain hypotheses because analytics and public-user measurement are not implemented.
+- The product measures bounded runtime activity. Human comprehension, repeat visits and adoption remain unmeasured.
 - Eric Lawler approved public hosting and the signed-out production smoke test on July 29, 2026. Sites version 13 became public on July 30, 2026, and the signed-out success-path check passed.
 
 ## Evidence map

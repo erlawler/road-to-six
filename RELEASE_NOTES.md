@@ -1,14 +1,51 @@
 # Road to Six release record
 
-## December 20, 2026 | Source reconciliation and evaluation
+## December 20, 2026 | Scenario explorer and AI evaluation
 
-[Live product](https://road-to-six-erl.erlrickylre.chatgpt.site) · [Reviewer guide](docs/flagship-reviewer-guide.md) · [Comparison protocol](docs/selection-comparison.md)
+[Open the lab](https://road-to-six-erl.erlrickylre.chatgpt.site/) · [90-second guide](docs/flagship-reviewer-guide.md) · [Release PR and verification record](https://github.com/erlawler/road-to-six/pull/41)
 
-The baseline review confirmed Sites v33 as the December 17 publication. The December 19 v34 save was source only. GitHub had remained on an older tree. Commit `64ca2da` reproduces that v34 source tree. Commit `08b31eb` adds the first pregame observation, captured before the scheduled kickoff and independently reproducible from its [published inputs](app/data/pregame-first.json). A branch or saved version alone does not prove deployment.
+**Product decision.** Keep the instant explanation as the default. Both live models passed the forecast contract but fell one fact short of the free rule on a small, predeclared relevance key. The local explanation now shows the largest offsetting changes. Human comprehension remains unmeasured.
 
-This release brings the source, decision review, coverage checks, safer roster handling, offline contracts and operator controls into the same repository. It separates recorded visitor outcomes, synthetic reliability checks, fixed-input comparison trials and the [prospective forecast evaluation](docs/prospective-forecast.md). The five-person study remains open.
+### What changed for visitors
 
-The [July review](docs/release-review.md) and [September candidate](docs/flagship-candidate-2026-09-07.md) are archived release evidence. Hosting version numbers and Git commits identify different systems.
+- [Ask a what-if](https://road-to-six-erl.erlrickylre.chatgpt.site/#ask-scenario) with one or more of six participation controls. Follow up with “Why?” or “Compare without market”. The browser rejects ambiguous clauses together, calls the same probability function and keeps question text local. A frozen Week 15 practice matchup works even when current data are unavailable.
+- [Compare the three selectors](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results) on identical inputs. Inspect the facts each selected and omitted, validation, latency and estimated cost. No provider call is needed to replay the evidence. Small net changes use extra precision so -0.04 points no longer appears as negative zero.
+- [Inspect agent behavior](docs/mcp-agent-evaluation.md). A blocked matchup now clears the game itself, including nested data. Source failures, a bye and pending results cannot expose a replacement opponent.
+- [Check reliability](https://road-to-six-erl.erlrickylre.chatgpt.site/#reliability). The preceding seven days show admitted explanation outcomes, fallbacks, median time and p95 when a day has at least 30 attempts. Aggregate operating cost is restricted to authenticated operators. Simulated checks, visitor requests and qualification trials are separate.
+- [Follow the pregame record](docs/prospective-forecast.md). The first entry was captured at 20:47:17 UTC, committed at 20:49:35 UTC and scheduled for 21:25 UTC. It was unscored at release review. Later eligible owner refreshes can append a first observation and settle only matching verified finals.
+
+### Evidence for the decision
+
+| Slice | Observed result | Limitation |
+| --- | --- | --- |
+| [Forecast replay](docs/model-card.md) | In 544 matched games, Brier scores were 0.2205 for football, 0.2068 for the blend and 0.2059 for the market. Lower is better. | Quotes lack precise historical times. The market baseline beat the blend. |
+| [Live comparison](docs/selection-comparison.md) | Eight valid model runs, no fallback, $0.063607 estimated. Rules 6/8 target facts. Luna and Sol each 5/8. | One run per case and model. Four scenarios do not establish a general ordering. |
+| [Agent evaluation](docs/mcp-agent-evaluation.md) | 12 guided public reads. Five blocked results retained game metadata. The revised Worker passed 48 offline calls in eight conditions. | A guided tool test does not measure independent plan selection. |
+| [AI contract](docs/ai-evaluation.md) | 17 expected outcomes, including 15 adverse cases. Eight criteria per case, 136 binary checks. | The pass condition includes detecting the intended failures. |
+| [Reliability simulation](app/data/reliability-report.json) | 52 synthetic controls passed with zero paid calls. | No claim of uptime or general model quality. |
+| [Study materials](docs/usability-session-kit.md) | Two paired tasks use the validated December selections. No people have been tested. | Five-person comparison remains open, separate from the [AI persona pilot](docs/showcase-case-study.md). |
+
+### Source, release and rollback
+
+GitHub and Sites use separate commit histories. The release check compares tracked Git trees. A local commit, merged PR or saved Sites version alone cannot establish production.
+
+| Milestone | GitHub | Sites | Verification |
+| --- | --- | --- | --- |
+| Initial public baseline | GitHub lagged at `c27aba4` | v33, `694e4bed` | December 17 publication |
+| Reconciled snapshot | [64ca2da](https://github.com/erlawler/road-to-six/commit/64ca2da39365ed77969cdf4fc1c2493d355fc9ef) | v34, `76bb4cc4` | December 19 source save only. Identical tree `e0859c65`. |
+| Qualification | [#39](https://github.com/erlawler/road-to-six/pull/39), `846ecf2` | v35, `b79b9b41` | Tree `49062cfd`. Deployment succeeded at 21:18 UTC. First comparison request stopped before provider use. |
+| Empty-body handling | [#40](https://github.com/erlawler/road-to-six/pull/40), `642e76c` | v36, `adf60db3` | Tree `640bcc99`. Deployment succeeded at 21:25 UTC. Eight fixed trials reconciled. Temporary secret removed from configuration. |
+| Scenario explorer, final report and retirement of the one-time route | [Release evidence in #41](https://github.com/erlawler/road-to-six/pull/41) | See the linked deployment record | The record binds the tested head, merge, matching tree, published version and live readback after each completes. |
+
+The model stays `elo-market-v1.2.0`. Prompt and contract are 1.1.0, evaluator 1.1.1. The application cutoff stays at $9.50 against the $10 monthly budget. Owner-only updater and budget controls remain separate. No additional access, telemetry or schedule is needed.
+
+For local validation, use Node 22.19 or newer with `npm ci`. Run `npm run typecheck`, `npm run lint`, `npm run data:validate`, `npm run eval`, `npm run eval:selection`, `npm test`, `npm run eval:agent`, `npm run build` and `npm audit --audit-level=high`. The test command builds the Worker. The agent check expects this build. The paid experiment cannot be rerun via the retired route.
+
+Stop publication for a changed probability, stale matchup used as current, unsupported data claim, failed gate, lost authorization boundary or increased spend authority. For a regression, restore the last verified application tree with the comparison binding absent, preserve stored football state and ledger history, and repeat public readback. Never restore an experimental credential. Review any new release independently of the historical gates.
+
+### Earlier evidence
+
+The [July review](docs/release-review.md) and [September candidate](docs/flagship-candidate-2026-09-07.md) are archived. The existing v1.0.0 GitHub tag identifies the July package.
 
 ## July 2026 archive
 

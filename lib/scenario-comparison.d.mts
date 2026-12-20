@@ -13,3 +13,6 @@ export function buildComparisonEvidence(input: {
 export function defaultComparisonSelection(evidence: ComparisonEvidence[]): string[];
 export function validateComparisonSelection(ids: unknown, evidence: ComparisonEvidence[]): ids is string[];
 export function selectComparisonEvidence(ids: unknown, evidence: ComparisonEvidence[]): ComparisonEvidence[];
+
+export function formatPointChange(points:number):string;
+export function comparisonProbability(value:number,delta:number):string;

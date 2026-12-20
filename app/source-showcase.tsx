@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SelectionResults } from "./selection-results";
 import type { GameWeather } from "@/lib/game-weather.mjs";
 import type { Prospective } from "@/lib/prospective.mjs";
 import { formatProbability } from "@/lib/forecast.mjs";
@@ -58,6 +59,22 @@ function TrendTable({ health }: { health: SourceHealthView }) {
   </details>;
 }
 
+function AgentResults() {
+  return <article className="runtime-evidence" id="agent-results" aria-labelledby="agent-title">
+    <p className="eyebrow">Agent evaluation · December 20, 2026</p>
+    <h3 id="agent-title">When should an agent stop answering?</h3>
+    <p>A guided agent used all five public tools before and after kickoff. Before play, each team’s last three games matched the comparison, even though the teams had different bye weeks. After kickoff, the tools withheld new answers until a final could be verified.</p>
+    <dl className="usage-facts">
+      <div><dt>Observed read calls</dt><dd>12</dd></div>
+      <div><dt>Expected statuses</dt><dd>12 / 12</dd></div>
+      <div><dt>Residual game objects</dt><dd>5</dd></div>
+    </dl>
+    <p><strong>What changed.</strong> Five unavailable responses still contained the prior game. An agent could have treated it as current. Unavailable responses now clear the game object. The offline check exercises six requests in each of eight conditions, including the exact kickoff boundary and a failed refresh.</p>
+    <p>These are guided tool checks. They do not measure autonomous tool choice, answer quality in general or human comprehension.</p>
+    <p><a href="https://github.com/erlawler/road-to-six/blob/main/docs/mcp-agent-evaluation.md">Inspect the traces and regression tests</a> · <a href="#synthetic-research">Compare with the five simulated personas</a></p>
+  </article>;
+}
+
 function SimulatedChecks() {
   const [testFilter, setTestFilter] = useState("All checks");
   const categories = ["All checks", ...new Set(reliabilityReport.results.map((item) => item.category))];
@@ -98,6 +115,8 @@ export function ReliabilityTower({ health, loading, error, onRefresh }: { health
       <div className="production-coverage"><span><strong>{health.coverage.games}</strong> schedule games</span><span><strong>{health.coverage.featuredPlayers}</strong> featured players</span><span><strong>{health.coverage.opponentTeams}</strong> opponent teams</span><span><strong>{health.coverage.usageTeams}</strong> teams with recent usage</span></div>
       <details className="showcase-trace"><summary>Expand the production tool and evidence trace</summary><p>Snapshot <code>{health.dataVersion}</code>. Read-only tools expose bounded, deterministic evidence; the tool interface itself is not AI inference.</p><ol>{health.trace.map((step, index) => <li key={`${step.step}-${index}`}><div><strong>{step.step}</strong><span className="trace-status">{step.status}</span></div><p>{step.detail}</p><small>Checked: {evidenceTime(step.checkedAt)}</small>{step.sourceUrl ? <a href={step.sourceUrl} target="_blank" rel="noreferrer">Inspect source</a> : null}</li>)}</ol>{health.coverage.missing.length ? <p><strong>Missing coverage:</strong> {health.coverage.missing.join("; ")}</p> : null}<ul>{health.limitations.map((limit) => <li key={limit}>{limit}</li>)}</ul></details>
     </> : <p className="fantasy-provenance">Production metrics are withheld until the same-version source-health response is available. The test results below remain independently inspectable.</p>}
+    <SelectionResults />
+    <AgentResults />
     <PregameScoreboard report={health?.prospective} />
     <SimulatedChecks />
   </section>;

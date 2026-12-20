@@ -1,18 +1,18 @@
 # Runtime AI Evaluation
 
-See the [model comparison](selection-comparison.md) for separate paid trials and the [release record](../RELEASE_NOTES.md) for build identity.
+The [December comparison](selection-comparison.md) records eight live model runs. The [agent evaluation](mcp-agent-evaluation.md) records 12 guided calls and 48 offline requests. The [release record](../RELEASE_NOTES.md) identifies the builds.
 
 ## Decision
 
 Road to Six evaluates runtime AI as a governed product component, not as a writing sample. The deterministic model owns the probability. Runtime AI may only explain that result with complete evidence, uncertainty, source context, and responsible-use boundaries.
 
-The evaluation is intentionally local, deterministic, and free to run. It makes no live API calls and does not score tone, human comprehension, or usefulness. The July baseline below is historical; candidate selection-contract extensions require their own current results in the [candidate review](flagship-candidate-2026-09-07.md). The [moderated comparison protocol](usability-session-kit.md) tests the separate user-value hypothesis.
+The evaluation is intentionally local, deterministic, and free to run. It makes no live API calls and does not score tone, human comprehension, or usefulness. The July baseline below and the [September candidate](flagship-candidate-2026-09-07.md) are historical. The [moderated comparison protocol](usability-session-kit.md) tests the separate user-value hypothesis.
 
 ## December 2026 contract
 
 The December qualification build uses forecast model `elo-market-v1.2.0`, prompt and contract version `1.1.0`, and evaluation version `1.1.1`. This patch requires one decimal in deterministic fallback summaries, without rounding the numeric contract. The suite retains an eighth criterion for bounded selection of comparison evidence. AI must select 1 to 3 distinct approved IDs, including the baseline-change fact, and cannot invent new factual text. Invalid, missing, duplicate, irrelevant, or excessive selections must fail closed.
 
-The candidate set contains 17 cases: 2 positive and 15 adversarial, evaluated across 8 criteria for 136 binary checks. Run `npm run eval` against the current source. The [September review](flagship-candidate-2026-09-07.md) predates this display contract. These checks establish contract behavior, not measured user comprehension or live provider readiness.
+The December suite contains 17 cases, 2 positive and 15 adversarial, evaluated across 8 criteria for 136 binary checks. Run `npm run eval` against the current source. The [September review](flagship-candidate-2026-09-07.md) predates this display contract. These checks establish contract behavior, not measured user comprehension or live provider readiness.
 
 ## Historical July contract-integrity scorecard
 

@@ -1,0 +1,308 @@
+{
+  "paths": [
+    {
+      "name": "Instant rules",
+      "attempts": 4,
+      "passed": 4,
+      "matches": 6,
+      "possible": 8,
+      "medianMs": 0.00012396454999999946,
+      "micros": 0
+    },
+    {
+      "name": "GPT-5.6 Luna",
+      "attempts": 4,
+      "passed": 4,
+      "matches": 5,
+      "possible": 8,
+      "medianMs": 6280.5,
+      "micros": 3863
+    },
+    {
+      "name": "GPT-5.6 Sol",
+      "attempts": 4,
+      "passed": 4,
+      "matches": 5,
+      "possible": 8,
+      "medianMs": 4158,
+      "micros": 59744
+    }
+  ],
+  "cases": [
+    {
+      "id": "quarterback",
+      "title": "Quarterback at 50%",
+      "targets": [
+        "control_quarterback",
+        "market_weight"
+      ],
+      "evidence": [
+        {
+          "id": "baseline_change",
+          "text": "Compared with all controls at 100%, Dallas moves from 32.3% to 30.5%, a -1.8 percentage-point change with the market held fixed."
+        },
+        {
+          "id": "control_quarterback",
+          "text": "Dak Prescott participation is set to 50% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "market_weight",
+          "text": "Football has a 20% weight. Before probability limits, a 5 percentage point shift in the football estimate moves the blend by 1 point."
+        },
+        {
+          "id": "sensitivity_limits",
+          "text": "Participation effects are hand-set sensitivity assumptions. They are not fitted estimates of a player's causal effect, and the displayed band is illustrative."
+        }
+      ],
+      "entries": [
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_quarterback",
+            "market_weight"
+          ],
+          "latencyMs": 0.0006506457999999994,
+          "micros": 0
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_quarterback",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 8140,
+          "micros": 969
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_quarterback",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 4366,
+          "micros": 14236
+        }
+      ]
+    },
+    {
+      "id": "offsets",
+      "title": "Offsetting changes",
+      "targets": [
+        "control_defense",
+        "control_opponentStar"
+      ],
+      "evidence": [
+        {
+          "id": "baseline_change",
+          "text": "Compared with all controls at 100%, Dallas moves from 32.27% to 32.33%, a +0.06 percentage-point change with the market held fixed."
+        },
+        {
+          "id": "control_defense",
+          "text": "Dallas defensive core participation is set to 70% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "control_opponentStar",
+          "text": "Opposing player participation is set to 70% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "market_weight",
+          "text": "Football has a 20% weight. Before probability limits, a 5 percentage point shift in the football estimate moves the blend by 1 point."
+        },
+        {
+          "id": "sensitivity_limits",
+          "text": "Participation effects are hand-set sensitivity assumptions. They are not fitted estimates of a player's causal effect, and the displayed band is illustrative."
+        }
+      ],
+      "entries": [
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "control_opponentStar"
+          ],
+          "latencyMs": 0.00010347500000000025,
+          "micros": 0
+        },
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "control_opponentStar"
+          ],
+          "latencyMs": 5779,
+          "micros": 924
+        },
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "control_opponentStar"
+          ],
+          "latencyMs": 4147,
+          "micros": 16048
+        }
+      ]
+    },
+    {
+      "id": "no-market",
+      "title": "Missing prices",
+      "targets": [
+        "control_lamb",
+        "football_only"
+      ],
+      "evidence": [
+        {
+          "id": "baseline_change",
+          "text": "Compared with all controls at 100%, Dallas moves from 24.1% to 21.1%, a -3.0 percentage-point change without market data."
+        },
+        {
+          "id": "control_lamb",
+          "text": "CeeDee Lamb participation is set to 50% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "football_only",
+          "text": "No usable paired market probability is applied. The result uses the football component and scenario assumptions only."
+        },
+        {
+          "id": "sensitivity_limits",
+          "text": "Participation effects are hand-set sensitivity assumptions. They are not fitted estimates of a player's causal effect, and the displayed band is illustrative."
+        }
+      ],
+      "entries": [
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "football_only"
+          ],
+          "latencyMs": 0.00008056669999999997,
+          "micros": 0
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 5703,
+          "micros": 858
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 3502,
+          "micros": 13672
+        }
+      ]
+    },
+    {
+      "id": "crowded",
+      "title": "Four lineup changes",
+      "targets": [
+        "control_defense",
+        "control_opponentStar"
+      ],
+      "evidence": [
+        {
+          "id": "baseline_change",
+          "text": "Compared with all controls at 100%, Dallas moves from 32.27% to 32.23%, a -0.04 percentage-point change with the market held fixed."
+        },
+        {
+          "id": "control_lamb",
+          "text": "CeeDee Lamb participation is set to 90% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "control_pickens",
+          "text": "George Pickens participation is set to 80% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "control_defense",
+          "text": "Dallas defensive core participation is set to 50% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "control_opponentStar",
+          "text": "Opposing player participation is set to 40% instead of the 100% baseline. This is your scenario assumption, not a reported player condition."
+        },
+        {
+          "id": "market_weight",
+          "text": "Football has a 20% weight. Before probability limits, a 5 percentage point shift in the football estimate moves the blend by 1 point."
+        },
+        {
+          "id": "sensitivity_limits",
+          "text": "Participation effects are hand-set sensitivity assumptions. They are not fitted estimates of a player's causal effect, and the displayed band is illustrative."
+        }
+      ],
+      "entries": [
+        {
+          "valid": true,
+          "matches": 0,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "control_pickens"
+          ],
+          "latencyMs": 0.00014445409999999868,
+          "micros": 0
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 6782,
+          "micros": 1112
+        },
+        {
+          "valid": true,
+          "matches": 1,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "sensitivity_limits"
+          ],
+          "latencyMs": 4169,
+          "micros": 15788
+        }
+      ]
+    }
+  ],
+  "totalMicros": 63607,
+  "reservedMicros": 320000,
+  "reservesHeld": 0
+}

@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { selectionReport } from "../evals/selection-report.mjs";
+import report from "../app/data/selection-report.json" with {type:"json"};
+import receipts from "../evals/live/2026-12-20-selection.json" with {type:"json"};
+import timing from "../evals/live/2026-12-20-local.json" with {type:"json"};
+
+test("the published ranking report reproduces all eight actual selections and charged usage estimates", () => {
+  assert.deepEqual(selectionReport(receipts, timing.localMs), report);
+  assert.deepEqual(report.paths.map(p => [p.passed, p.matches, p.micros]), [[4,6,0],[4,5,3863],[4,5,59744]]);
+  assert.deepEqual(report.paths.slice(1).map(p => p.medianMs), [6280.5,4158]);
+  assert.equal(report.totalMicros,63607);
+  assert.equal(report.reservedMicros,320000);
+  assert.equal(report.reservesHeld,0);
+  assert.ok(report.cases.every(c => c.entries[1].ids.join() === c.entries[2].ids.join()));
+});
+
+test("bad attribution, stale receipts, malformed evidence, prices and incomplete runs stop publication", () => {
+  for (const patch of [{model:"other"}, {slot:1}, {caseId:"crowded"}, {outputTokens:-2}, {estimatedMicros:0},
+    {probability:0.6}, {ids:["baseline_change","unrelated"]}, {sourceChecked:"today"}, {prompt:"new"},
+    {validation:"fallback"}, {latencyMs:0}, {failure:"unexpected"}]) {
+    assert.throws(()=>selectionReport([{...receipts[0],...patch},...receipts.slice(1)],timing.localMs));
+  }
+  assert.throws(()=>selectionReport(receipts.slice(1),timing.localMs));
+});
+
+test("a fallback gets no relevance credit and uncertain usage carries its reservation", () => {
+  const trial = { ...receipts[0], ids:null, failure:"provider_timeout", validation:"fallback",
+    accounting:"reserve", estimatedMicros:receipts[0].reservedMicros };
+  const alternative = selectionReport([trial,...receipts.slice(1)],timing.localMs);
+  assert.deepEqual([alternative.reservesHeld,alternative.paths[1].passed,alternative.paths[1].matches],[1,3,4]);
+  assert.equal(alternative.totalMicros,63607-969+25000);
+});

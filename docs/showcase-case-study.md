@@ -12,7 +12,13 @@ I designed the product around one question:
 
 I owned the product strategy, prioritization, data and AI boundaries, acceptance criteria, release governance, and go-live decision. I used Codex as an implementation and review partner. That operating model let me move quickly while preserving explicit human ownership of requirements, risk decisions, and publication approval.
 
-The original v1.0.0 release established a public product with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. As of September 7, 2026, production remains Sites version 16 at main commit `57b170f`; the flagship reliability work in this branch is an undeployed candidate. See the [candidate review](flagship-candidate-2026-09-07.md) for current validation and the [90-second guide](flagship-reviewer-guide.md) for a compact demonstration.
+The original v1.0.0 release established a public product with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. The [September review](flagship-candidate-2026-09-07.md) describes an earlier undeployed branch. The [December release](../RELEASE_NOTES.md) reconciles GitHub and Sites. Start with the [90-second guide](flagship-reviewer-guide.md).
+
+## December product decision
+
+I compared the default selection rule with two live models under the same three-fact limit. [All eight model runs](selection-comparison.md) passed grounding. The free default found six of eight priority facts and both models found five. Paying for either by default lacked support. In the crowded case, nobody surfaced both large, opposing changes. “Why?” now calculates each change alone to explain the small net result.
+
+I also [tested the read tools across kickoff](mcp-agent-evaluation.md). The status fields were right, but five unavailable responses still included the prior game. Clearing the object removed an easy path to a misleading answer. Separately, the [pregame record](prospective-forecast.md) preserves what was known before the final score.
 
 ## Synthetic research case study: why I kept the instant explanation
 

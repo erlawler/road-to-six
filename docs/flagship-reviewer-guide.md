@@ -1,13 +1,13 @@
 # Road to Six in 90 seconds
 
-[Open the product](https://road-to-six-erl.erlrickylre.chatgpt.site) · [Release record](../RELEASE_NOTES.md) · [Model card](model-card.md)
+[Open the lab](https://road-to-six-erl.erlrickylre.chatgpt.site/) · [Release evidence](../RELEASE_NOTES.md) · [Model card](model-card.md)
 
-| Time | What to do | What to inspect |
+| Time | Action | What to look for |
 | --- | --- | --- |
-| 0 to 20 seconds | Change a hypothetical participation assumption. Use the replay if no verified matchup is available. | Compare the original probability, the new result and the percentage-point change. Code owns the number. Results and assumptions stay separate. |
-| 20 to 40 seconds | Inspect the model basis, named changes and driver contributions. | In the paired-price path the market has 80% weight. Without paired prices the model uses football only. Hand-set effects do not establish causation. |
-| 40 to 60 seconds | Open the AI decision and validation examples. | The optional model may select supplied facts only. A mismatched response fails closed. The interactive validation examples are free simulations. |
-| 60 to 75 seconds | Compare the market, football and blended historical scores. | The blend improved on football alone. The market baseline scored slightly better on the same 544 games. |
-| 75 to 90 seconds | Inspect runtime evidence, the pregame record and the [research case](showcase-case-study.md). | Agent tests, production requests and future human comprehension answer different questions. No adoption or human result is claimed. |
+| First 20 seconds | [Ask a what-if](https://road-to-six-erl.erlrickylre.chatgpt.site/#ask-scenario). Use the frozen Week 15 practice matchup. Choose “Replay four changes” and then “Why?” | The largest impacts partly cancel. The net movement is -0.04 percentage points. The model weights and assumptions stay visible. |
+| Next 20 seconds | [Compare selectors](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). Switch from “Four lineup changes” to “Missing prices”. | Both models passed validation. Each missed the missing-market explanation, while instant rules kept it. See the exact [scores, latency and cost](selection-comparison.md). |
+| Next 15 seconds | [Check the agent results](https://road-to-six-erl.erlrickylre.chatgpt.site/#agent-results). | See why 12 correct statuses still led to a production fix. [Trace and tests](mcp-agent-evaluation.md). |
+| Next 15 seconds | [Inspect the model](https://road-to-six-erl.erlrickylre.chatgpt.site/#model) and the [pregame record](https://road-to-six-erl.erlrickylre.chatgpt.site/#forward-record). | The blend trailed the market in the 544-game backtest. Only separately captured, verified pregame observations count toward the forward evaluation. |
+| Final 20 seconds | [Try a contract violation](https://road-to-six-erl.erlrickylre.chatgpt.site/#ai-decisions) and [review the pilot](https://road-to-six-erl.erlrickylre.chatgpt.site/#synthetic-research). | A bad explanation cannot overwrite the forecast. Five AI personas did not establish human comprehension. |
 
-The [September release candidate](flagship-candidate-2026-09-07.md), July screenshots and earlier live scorecard are historical evidence. Use the release record for dated hosting and validation evidence.
+The route above uses stored evidence and local calculations. It requires no paid explanation or sign-in. The model can select facts only when explicitly requested and eligible. This is an unofficial educational project.

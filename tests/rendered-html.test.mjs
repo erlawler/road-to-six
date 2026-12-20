@@ -252,6 +252,15 @@ test("server renders the Road to Six market lab", async () => {
   assert.match(html, /Ownership and strategy by Eric Lawler\. Implemented with Codex\./);
   assert.match(html, /What I changed after a live test/);
   assert.match(html, /17 of 17 expected outcomes detected/);
+  for (const id of ["ask-scenario", "selection-results", "agent-results", "forward-record"]) {
+    assert.ok(html.includes('id="' + id + '"'));
+    assert.ok(html.includes('href="#' + id + '"'));
+  }
+  assert.match(html, /What if the lineup changes/);
+  assert.match(html, /Review a decision/);
+  assert.match(html, /When should an agent stop answering/);
+  assert.match(html, /Human comprehension is still untested/);
+  assert.doesNotMatch(html, /release-comparison|RELEASE_COMPARISON_TOKEN/);
   assert.match(html, /scorecard passed four of four AI and deterministic cases under the earlier contract/);
   assert.match(html, /Reset scenario/);
   assert.match(html, /Binary checks/);
