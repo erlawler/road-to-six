@@ -540,11 +540,11 @@
       "detail": "The public showcase exposes a disabled licensed-data boundary with no credentials or API calls."
     }
   ],
-  "runAt": "2026-12-20T21:38:04.649Z",
-  "baseCommit": "642e76ca44b6bdea162c6a454eaa982ff1283882",
+  "runAt": "2026-12-20T23:28:40.972Z",
+  "baseCommit": "9bd59924ca7f6a45cb5349a9d56242624b241010",
   "sourceFingerprint": {
     "algorithm": "sha256",
-    "value": "f9748684921ac21cd8994c4c329e4045c657ce3c29d4a9968758e31ee9614638",
+    "value": "33bf1a7ed9aca67876297bfce5d02f1212b62c19c9c6c7073e74f6fe5e21c019",
     "files": [
       "evals/ai-explanation-cases.mjs",
       "lib/ai-contract.mjs",

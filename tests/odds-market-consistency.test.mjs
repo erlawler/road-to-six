@@ -236,7 +236,7 @@ test("the forecast API uses a next-day UTC event as current market evidence", as
         gameId: game.id,
         dataVersion: snapshot.dataVersion,
         controls: {
-          quarterback: 100,
+          quarterback: 50,
           lamb: 100,
           pickens: 100,
           williams: 100,

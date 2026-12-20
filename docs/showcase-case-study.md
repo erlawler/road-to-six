@@ -16,7 +16,7 @@ The original v1.0.0 release established a public product with real football data
 
 ## December product decision
 
-I compared the default selection rule with two live models under the same three-fact limit. [All eight model runs](selection-comparison.md) passed grounding. The free default found six of eight priority facts and both models found five. Paying for either by default lacked support. In the crowded case, nobody surfaced both large, opposing changes. “Why?” now calculates each change alone to explain the small net result.
+I compared the default selection rule with two live models under the same three-fact limit. [All eight model runs](selection-comparison.md) passed grounding. The original free rule found six of eight priority facts and both models found five. All three missed at least one large change in the crowded case. The revised free rule found all eight on replay by calculating each effect separately. I kept the model optional and added a server check to skip it when all facts fit.
 
 I also [tested the read tools across kickoff](mcp-agent-evaluation.md). The status fields were right, but five unavailable responses still included the prior game. Clearing the object removed an easy path to a misleading answer. Separately, the [pregame record](prospective-forecast.md) preserves what was known before the final score.
 

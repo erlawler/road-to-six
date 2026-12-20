@@ -1,5 +1,12 @@
 # Road to Six release record
 
+## December 20, 2026 | Free ranking and cost controls
+
+- The instant view highlights the two largest individual effects for crowded scenarios. It keeps control order when a probability limit makes the order unreliable. Across [73,728 scenario variations](docs/selection-comparison.md), the displayed changes matched or improved the original sensitivity coverage.
+- Unchanged scenarios skip model, odds and reservation work on the server. GPT-5.6 Luna remains optional. No forecast weights, data sources or access levels changed.
+- The [standard rates](docs/selection-comparison.md#cost-correction) correct Sol and its alias, price cache writes and keep the original eight receipts auditable. The operator breakdown separates reported usage from outstanding reserves. Both count toward $9.50.
+- Apply the additive [accounting fields](drizzle/0006_ai_cost_basis.sql) before deploying the Worker. The one-time historical adjustment requires all eight matching receipts. Keep these fields on rollback and retain the original receipts. If a release check fails, disable the temporary comparison, preserve the cutoff and serve the local explanation.
+
 ## December 20, 2026 | Scenario explorer and AI evaluation
 
 [Open the lab](https://road-to-six-erl.erlrickylre.chatgpt.site/) · [90-second guide](docs/flagship-reviewer-guide.md) · [Evaluation release](https://github.com/erlawler/road-to-six/pull/41) · [Link and storage verification](https://github.com/erlawler/road-to-six/pull/42)
@@ -9,7 +16,7 @@
 ### What changed for visitors
 
 - [Ask a what-if](https://road-to-six-erl.erlrickylre.chatgpt.site/#ask-scenario) with one or more of six participation controls. Follow up with “Why?” or “Compare without market”. The browser rejects ambiguous clauses together, calls the same probability function and keeps question text local. A frozen Week 15 practice matchup works even when current data are unavailable.
-- [Compare the three selectors](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results) on identical inputs. Inspect the facts each selected and omitted, validation, latency and estimated cost. No provider call is needed to replay the evidence. Small net changes use extra precision so -0.04 points no longer appears as negative zero.
+- [Compare the selectors](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results) on identical inputs. Inspect the facts each selected and omitted, validation, latency and estimated cost. No provider call is needed to replay the evidence. Small net changes use extra precision so -0.04 points no longer appears as negative zero.
 - [Inspect agent behavior](docs/mcp-agent-evaluation.md). A blocked matchup now clears the game itself, including nested data. Source failures, a bye and pending results cannot expose a replacement opponent.
 - [Check reliability](https://road-to-six-erl.erlrickylre.chatgpt.site/#reliability). The preceding seven days show admitted explanation outcomes, fallbacks, median time and p95 when a day has at least 30 attempts. Aggregate operating cost is restricted to authenticated operators. Simulated checks, visitor requests and qualification trials are separate.
 - [Follow the pregame record](docs/prospective-forecast.md). The first entry was captured at 20:47:17 UTC, committed at 20:49:35 UTC and scheduled for 21:25 UTC. It was unscored at release review. Later eligible owner refreshes can append a first observation and settle only matching verified finals.
@@ -19,7 +26,7 @@
 | Slice | Observed result | Limitation |
 | --- | --- | --- |
 | [Forecast replay](docs/model-card.md) | In 544 matched games, Brier scores were 0.2205 for football, 0.2068 for the blend and 0.2059 for the market. Lower is better. | Quotes lack precise historical times. The market baseline beat the blend. |
-| [Live comparison](docs/selection-comparison.md) | Eight valid model runs, no fallback, $0.063607 estimated. Rules 6/8 target facts. Luna and Sol each 5/8. | One run per case and model. Four scenarios do not establish a general ordering. |
+| [Live comparison](docs/selection-comparison.md) | Eight valid model runs, no fallback, $0.089243 at corrected rates. Original estimate $0.063607. Revised free ranking 8/8 on replay, up from 6/8. Luna and Sol each 5/8. | One run per case and model. Four scenarios do not establish a general ordering. |
 | [Agent evaluation](docs/mcp-agent-evaluation.md) | 12 guided public reads. Five blocked results retained game metadata. The revised Worker passed 48 offline calls in eight conditions. | A guided tool test does not measure independent plan selection. |
 | [AI contract](docs/ai-evaluation.md) | 17 expected outcomes, including 15 adverse cases. Eight criteria per case, 136 binary checks. | The pass condition includes detecting the intended failures. |
 | [Reliability simulation](app/data/reliability-report.json) | 52 synthetic controls passed with zero paid calls. | No claim of uptime or general model quality. |

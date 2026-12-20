@@ -8,7 +8,9 @@ test("predeclared ranking tasks isolate the selector, never the probabilities", 
   assert.equal(selectionCases.length, 4);
   assert.ok(selectionModels.every(isApprovedOpenAIModel));
   const reserved = selectionModels.reduce((sum, model) => sum + requestReservationMicros(model), 0) * selectionCases.length;
-  assert.equal(reserved, 320000);
+  // Current reservation for the original model pair. The historical amount
+  // remains covered separately by the immutable receipt tests.
+  assert.equal(reserved, 405000);
   const scores = selectionCases.map((spec, i) => {
     const { rules, forecast, evidence } = selectionInput(i);
     assert.ok(evidence.length > 3);

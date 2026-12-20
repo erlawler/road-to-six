@@ -9,6 +9,9 @@ test("daily evidence separates private cost from public quality, median and p95"
   const app = (await import("../dist/server/index.js")).default;
   const db = new DatabaseSync(":memory:");
   t.after(()=>db.close());
+  for (const file of ["0000_ai_monthly_budget", "0006_ai_cost_basis"]) {
+    db.exec(readFileSync(new URL("../drizzle/" + file + ".sql", import.meta.url),"utf8"));
+  }
   db.exec(readFileSync(new URL("../drizzle/0002_ai_runtime_governance.sql",import.meta.url),"utf8"));
   const insert = db.prepare(`INSERT INTO ai_run_ledger (request_id, created_at, mode, model, prompt_version, contract_version, eval_version, forecast_version, validation_status, latency_ms, estimated_cost_micros, source_updated_at)
     VALUES (?, ?, ?, 'private-model', 'p', 'c', 'e', 'f', ?, ?, 1000, 'test')`);

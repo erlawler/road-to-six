@@ -24,7 +24,7 @@ export function selectionInput(index) {
   const ratings = { DAL: pregame.dallasElo, [pregame.opponent]: pregame.opponentElo };
   const forecast = calculateForecast({ game: context, controls, ratings });
   const evidence = buildComparisonEvidence({ forecast, controls });
-  return { game: context, controls, forecast, evidence, rules: defaultComparisonSelection(evidence) };
+  return { game: context, ratings, controls, forecast, evidence, rules: defaultComparisonSelection(evidence) };
 }
 export function scoreSelection(index, ids) {
   const { evidence } = selectionInput(index);

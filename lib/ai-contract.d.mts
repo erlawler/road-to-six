@@ -49,6 +49,8 @@ export const AI_MAX_GROUNDED_OUTPUT_TOKENS: number;
 export const AI_PROMPT_VERSION: string;
 export const AI_CONTRACT_VERSION: string;
 export const AI_EVAL_VERSION: string;
+export const SELECTION_PROMPT_VERSION: string;
+export const SELECTION_CONTRACT_VERSION: string;
 export type ApprovedOpenAIModel =
   | "gpt-5.6-luna"
   | "gpt-5.6-terra"
@@ -67,6 +69,7 @@ export type ForecastExplanationGame = {
 
 export type ForecastExplanationRequestInput = {
   model: string;
+  selectionOnly?: boolean;
   game: ForecastExplanationGame;
   controls: ScenarioControls;
 };
@@ -74,6 +77,7 @@ export type ForecastExplanationRequestInput = {
 export function buildForecastExplanationTool(): Record<string, unknown>;
 export function buildForecastExplanationInput(input: {
   game: ForecastExplanationGame;
+  selectionOnly?: boolean;
   controls: ScenarioControls;
 }): Array<Record<string, unknown>>;
 export function buildForecastExplanationSchema(comparisonEvidence?: Array<{ id: string; text: string }>): Record<string, unknown>;

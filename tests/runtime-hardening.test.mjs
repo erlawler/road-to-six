@@ -69,6 +69,8 @@ function createD1(options = {}) {
             return {
               month: values[0] ?? "2026-07",
               estimated_spend_micros: state.spentMicros,
+              usage_micros: options.usageMicros ?? 0,
+              rate_adjustment_micros: options.adjustmentMicros ?? 0,
               request_count: 1,
               input_tokens: 0,
               output_tokens: 0,
@@ -84,9 +86,9 @@ function createD1(options = {}) {
           }
           if (sql.includes("UPDATE ai_monthly_budget")) {
             reconciliations.push(values);
-            const changes = options.reconcileChanges ?? (balances.has(values[4]) ? 1 : 0);
+            const changes = options.reconcileChanges ?? (balances.has(values[5]) ? 1 : 0);
             if (changes === 1) {
-              balances.set(values[4], Math.max(0, balances.get(values[4]) + values[0]));
+              balances.set(values[5], Math.max(0, balances.get(values[5]) + values[0]));
             }
             return { success: true, meta: { changes } };
           }
@@ -103,7 +105,7 @@ function createD1(options = {}) {
   return { db, calls, ledgerRows, reconciliations, balances };
 }
 
-function forecastRequest(headers = {}) {
+function forecastRequest(headers = {}, quarterback = 50) {
   return new Request("http://localhost/api/forecast", {
     method: "POST",
     headers: {
@@ -113,7 +115,7 @@ function forecastRequest(headers = {}) {
     body: JSON.stringify({
       gameId: testGame.id,
       controls: {
-        quarterback: 100,
+        quarterback,
         lamb: 100,
         pickens: 100,
         williams: 100,
@@ -123,6 +125,26 @@ function forecastRequest(headers = {}) {
     }),
   });
 }
+
+test("unchanged and omitted controls cannot spend, reserve, throttle or refresh a market", async t => {
+  const app = await loadWorker("no-ranking-choice");
+  const d1 = createD1({ rateAllowed:false, reserveAllowed:false });
+  const provider = t.mock.method(globalThis, "fetch", async () => { throw Error("Unexpected network access"); });
+  for (const request of [forecastRequest({},100), new Request("http://localhost/api/forecast", {
+    method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({gameId:testGame.id}),
+  })]) {
+    const response = await app.fetch(request, { ...env, DB:d1.db, OPENAI_API_KEY:"test-key" }, ctx);
+    assert.equal(response.status,200);
+    const result = await response.json();
+    assert.equal(result.explanation.mode, "deterministic");
+    assert.equal(result.forecast.scenarioDelta, 0);
+    assert.equal(result.reliability.fallbackReasonCode, null);
+    assert.equal(result.reliability.estimatedCostUsd, 0);
+    assert.equal(result.accounting, "none");
+  }
+  assert.equal(provider.mock.callCount(),0);
+  assert.ok(d1.calls.every(call => call.operation === "first" && call.sql.includes("FROM football_state")));
+});
 
 function firstAIResponse(options = {}) {
   const payload = {
@@ -230,7 +252,8 @@ test("reconciles a request to its reserved month when the provider finishes afte
     assert.equal(response.status, 200);
     assert.equal(payload.reliability.mode, "ai");
     assert.equal(providerCalls, 2);
-    assert.equal(d1.reconciliations[0][4], "2026-09");
+    assert.equal(d1.reconciliations[0][5], "2026-09");
+    assert.equal(d1.reconciliations[0][3], 132);
     assert.equal(d1.balances.get("2026-09"), 132);
     assert.equal(d1.balances.get("2026-10"), 200_000);
     assert.equal(payload.reliability.estimatedCostUsd, 0.000132);
@@ -257,7 +280,7 @@ test("keeps the conservative reservation in the receipt when reconciliation chan
     assert.equal(response.status, 200);
     assert.equal(payload.reliability.mode, "ai");
     assert.equal(payload.reliability.estimatedCostUsd, 0.025);
-    assert.equal(d1.balances.get(d1.reconciliations[0][4]), 25_000);
+    assert.equal(d1.balances.get(d1.reconciliations[0][5]), 25_000);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -654,6 +677,30 @@ test("returns a validated AI reliability receipt and privacy-safe ledger row", a
     );
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("both provider responses charge cache writes once and preserve holds on inconsistent splits", async t => {
+  const worker = await loadWorker("cache-write-costs");
+  for (const [details, expected, accounting] of [
+    [{ cached_tokens:40, cache_write_tokens:40, cache_write_tokens_details:{ttl_30m_tokens:20,ttl_12h_tokens:20} }, 136, "usage"],
+    [{ cached_tokens:80, cache_write_tokens:150 }, 25000, "reserve"],
+    [{ cache_write_tokens:50, cache_write_tokens_details:{ttl_30m_tokens:20,ttl_12h_tokens:20} }, 25000, "reserve"],
+    [{ cache_write_tokens:-1 }, 25000, "reserve"],
+  ]) {
+    const d1 = createD1();
+    const provider = t.mock.method(globalThis,"fetch",async (_url, init) => {
+      const body = JSON.parse(init.body);
+      return body.tools ? firstAIResponse({ usage:{input_tokens:100, output_tokens:20,
+        input_tokens_details:{cache_write_tokens:80}} })
+        : groundedAIResponse(body,{usage:{input_tokens:200, output_tokens:40, input_tokens_details:details}});
+    });
+    const response = await worker.fetch(forecastRequest(), { ...env, DB:d1.db, OPENAI_API_KEY:"test-key" }, ctx);
+    const result = await response.json();
+    assert.equal(result.accounting, accounting);
+    assert.equal(result.reliability.estimatedCostUsd, expected / 1e6);
+    assert.equal(d1.reconciliations[0][3], accounting === "usage" ? expected : 0);
+    provider.mock.restore();
   }
 });
 
@@ -1213,7 +1260,7 @@ test("serves a static cacheable public budget posture without reading D1", async
 
 test("serves aggregate budget details to an authenticated operator", async () => {
   const worker = await loadWorker("operator-budget-status");
-  const d1 = createD1({ spentMicros: 9_300_000 });
+  const d1 = createD1({ spentMicros: 9_280_000, usageMicros: 9_255_000, adjustmentMicros: 20_000 });
   const operatorToken = "operator-budget-token-value-1234567890";
   const response = await worker.fetch(
     new Request("http://localhost/api/budget", {
@@ -1236,6 +1283,11 @@ test("serves aggregate budget details to an authenticated operator", async () =>
   assert.equal(payload.scope, "application_metered");
   assert.equal(payload.month, new Date().toISOString().slice(0, 7));
   assert.equal(payload.estimatedSpendUsd, 9.3);
+  assert.equal(payload.recordedSpendUsd, 9.28);
+  assert.equal(payload.estimatedUsageUsd, 9.275);
+  assert.equal(payload.reservedOrUnverifiedUsd, 0.025);
+  assert.equal(payload.rateAdjustmentUsd, 0.02);
+  assert.equal(payload.rateVersion, "openai-standard-2026-12-20");
   assert.equal(payload.applicationCutoffUsd, 9.5);
   assert.equal(payload.projectBudgetUsd, 10);
   assert.equal(payload.smokeTestThresholdUsd, 9.4);
