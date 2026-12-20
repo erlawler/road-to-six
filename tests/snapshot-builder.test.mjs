@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { advanceRatingsSeason, calculateForecast, DEFAULT_CONTROLS, eloWinProbability, MODEL_PARAMETERS, MODEL_VERSION } from "../lib/forecast.mjs";
 import { validateFootballSnapshot } from "../lib/football-validation.mjs";
+import { parseCsv, buildFootballSnapshot } from "../lib/football-builder.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const gameHeader = "season,game_type,home_score,away_score,gameday,game_id,home_team,away_team,home_moneyline,away_moneyline,week,location,spread_line,total_line,stadium,gametime";
@@ -92,6 +93,76 @@ test("latest eligible roster week replaces prior active status and does not revi
   assert.equal(snapshot.manifest.coverage.rosterWeek, 2);
   assert.equal(snapshot.players.length, 0);
   assert.equal(snapshot.manifest.validationStatus, "partial");
+});
+
+test("projected CSV retains escaped values and still validates discarded fields", () => {
+  const csv = 'name,extra,team\r\n"B, ""J""","one\ntwo",DAL\r\nSam,3,LA';
+  assert.deepEqual(parseCsv(csv, ["name", "team"]), [{ name: 'B, "J"', team: "DAL" }, { name: "Sam", team: "LA" }]);
+  assert.equal(parseCsv(csv)[0].extra, "one\ntwo");
+  assert.throws(() => parseCsv('id,id\n1,2', ["name"]), /duplicate/);
+  assert.throws(() => parseCsv('id,extra\n1,2,3', ["id"]), /width/);
+  assert.throws(() => parseCsv('id,extra\n1,"bad', ["id"]), /Unterminated/);
+});
+
+test("one-pass verification removes provisional kickoff times and keeps inactive context separate", async (context) => {
+  const f = await fixture(context, { roster: currentPlayer + "\n2026,1,REG,RES,DAL,DaRon Bland,CB,context,26,5" });
+  let calls = 0;
+  const { snapshot } = await buildFootballSnapshot({ gamesText: f.games, statsText: stats, rosterText: f.roster,
+    forecastSeason: 2026, snapshotAsOf: "2026-09-07", verifySchedule(schedule) {
+      calls++;
+      assert.ok(schedule[1].kickoffAt);
+      return { unconfirmedKickoffWeeks: [2], verifiedAt: "2026-09-07T00:00:00Z" };
+    } });
+  assert.equal(calls, 1);
+  assert.equal(snapshot.schedule[1].kickoffAt, null);
+  assert.equal(snapshot.season.verifiedAt, "2026-09-07T00:00:00Z");
+  assert.equal(snapshot.players.find((p) => p.id === "context").status, "Not on active roster");
+  assert.equal(snapshot.players.filter((p) => p.status === "ACT").length, 1);
+});
+
+test("Week 13 inactive context counts through the Dallas bye; missing and unrecognized records do not", async (context) => {
+  const { players } = JSON.parse(await readFile(new URL("../app/data/nfl-snapshot.json", import.meta.url), "utf8"));
+  const week13 = "2026,REG,36,10,2026-12-07,2026_13_DAL_SEA,SEA,DAL,-249,205,13,Home,5.5,50.5,Seattle,20:15";
+  const week14 = "2026,REG,20,14,2026-12-13,2026_14_NYG_PHI,PHI,NYG,-120,110,14,Home,3.5,45,Test,13:00";
+  const rows = players.map(({ name, position, id }) => {
+    const status = name === "Jake Ferguson" ? "INA" : name === "DaRon Bland" ? "RES" : "ACT";
+    return `2026,13,REG,${status},DAL,${name},${position},${id},,`;
+  });
+  const f = await fixture(context, { games: [initialGame, week13, week14].join("\n"), roster: rows.join("\n") });
+  const inputs = { gamesText: f.games, rosterText: f.roster, forecastSeason: 2026, snapshotAsOf: "2026-12-15",
+    statsText: stats.replace("fixture,Dak Prescott,QB", "00-0038041,Jake Ferguson,TE").replace("1000,0,0,0,0,0,0,", "0,0,0,0,0,10,90,") };
+  const { snapshot } = await buildFootballSnapshot(inputs);
+  assert.deepEqual(snapshot.manifest.coverage.missingFeaturedPlayers, []);
+  assert.equal(snapshot.manifest.coverage.rosterWeeksByTeam.DAL, 13);
+  assert.equal(snapshot.manifest.coverage.latestStartedWeek, 14);
+  assert.equal(snapshot.players.length, 8);
+  assert.equal(snapshot.players.filter((p) => p.status === "ACT").length, 6);
+  assert.equal(snapshot.players.find((p) => p.name === "Jake Ferguson").status, "Inactive for Week 13");
+  assert.equal(snapshot.players.find((p) => p.name === "Jake Ferguson").stats.receptions, 10);
+  assert.equal(snapshot.players.find((p) => p.name === "DaRon Bland").status, "Not on active roster");
+  for (const rosterText of [f.roster.replace(",INA,", ",UNKNOWN,"), f.roster.replace(/^.*Jake Ferguson.*$/m, "")]) {
+    const { snapshot: rejected } = await buildFootballSnapshot({ ...inputs, rosterText });
+    assert.deepEqual(rejected.manifest.coverage.missingFeaturedPlayers, ["Jake Ferguson"]);
+    assert.match(rejected.manifest.limitations.join(" "), /incomplete.*Jake Ferguson/);
+  }
+  const { snapshot: inactive } = await buildFootballSnapshot({ ...inputs, rosterText: f.roster.replace(",ACT,DAL,Dak", ",INA,DAL,Dak") });
+  assert.deepEqual(inactive.manifest.coverage.missingFeaturedPlayers, ["Dak Prescott"]);
+});
+
+test("the publication gate rejects mislabeled inactive cards, active usage leaks and missing controls", async () => {
+  const base = JSON.parse(await readFile(new URL("../app/data/nfl-snapshot.json", import.meta.url), "utf8"));
+  const metadata = JSON.parse(await readFile(new URL("../app/data/source-manifest.json", import.meta.url), "utf8"));
+  const evaluationText = await readFile(new URL("../app/data/model-evaluation.json", import.meta.url), "utf8");
+  const check = () => validateFootballSnapshot(base, metadata, evaluationText, Date.parse(base.season.verifiedAt));
+  const context = base.players.find((p) => p.name === "Jake Ferguson");
+  context.status = `Inactive for Week ${base.manifest.coverage.rosterWeeksByTeam.DAL + 1}`;
+  await assert.rejects(check(), /Invalid featured roster status or week/);
+  context.status = `Inactive for Week ${base.manifest.coverage.rosterWeeksByTeam.DAL}`;
+  await assert.rejects(check(), /Inactive player included in active usage/);
+  base.usage.teams.DAL.players = base.usage.teams.DAL.players.filter((p) => p.id !== context.id);
+  await check();
+  base.players.find((p) => p.name === "Dak Prescott").status = context.status;
+  await assert.rejects(check(), /require active roster evidence/);
 });
 
 test("conflicting stable-ID roster records fail closed", async (context) => {

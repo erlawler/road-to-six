@@ -43,6 +43,9 @@ test("a started game without verified final scores blocks a current scenario", (
   assert.equal(after.pending[0].week, 5);
   assert.equal(after.status, "results_pending");
   assert.equal(after.current, false);
+  assert.equal(after.previewOnly, true);
+  assert.deepEqual(after.upcoming.map((g) => g.week), [6]);
+  assert.equal(cowboysSeasonState(data, at("2026-10-13T23:00:00Z")).previewOnly, false);
   assert.deepEqual(after.record, { wins: 0, losses: 0, ties: 0 });
   assert.notEqual(scenarioContextKey(data, before), scenarioContextKey(data, after));
 });
@@ -62,6 +65,15 @@ test("season completion and unconfirmed kickoffs do not fall back to a past fore
   const state = cowboysSeasonState(data, at("2027-01-11T15:00:00Z"));
   assert.equal(state.status, "complete");
   assert.equal(state.nextGame, null);
+  assert.equal(state.previewOnly, false);
+  const finale = fixture([game(18, "2027-01-10")], "2027-01-05");
+  const scheduled = cowboysSeasonState(finale, at("2027-01-06T14:00:00Z"));
+  assert.equal(scheduled.current, true);
+  assert.equal(scheduled.nextGame.week, 18);
+  const started = cowboysSeasonState(finale, at(finale.schedule[0].kickoffAt));
+  assert.equal(started.current, false);
+  assert.equal(started.previewOnly, false);
+  assert.equal(started.nextGame, null);
   const unknown = { ...game(18, "2027-01-10"), kickoffAt: null };
   assert.equal(gameProgress(unknown), "time_unconfirmed");
   assert.equal(cowboysSeasonState(fixture([unknown]), at("2026-10-05T23:00:00Z")).status, "schedule_unconfirmed");

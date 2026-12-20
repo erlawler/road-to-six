@@ -1,5 +1,7 @@
 # Skills Showcase Case Study: Road to Six
 
+See the [December release record](../RELEASE_NOTES.md) for later changes and the [evidence selection comparison](selection-comparison.md) for the evaluation protocol.
+
 ## Executive summary
 
 Road to Six is an unofficial Dallas Cowboys forecasting and market-context lab that demonstrates end-to-end technical product management and frontier AI product judgment. Market bias remains an unvalidated hypothesis because the approved scope excludes bettor-split data.
@@ -10,7 +12,26 @@ I designed the product around one question:
 
 I owned the product strategy, prioritization, data and AI boundaries, acceptance criteria, release governance, and go-live decision. I used Codex as an implementation and review partner. That operating model let me move quickly while preserving explicit human ownership of requirements, risk decisions, and publication approval.
 
-The result is a public v1.0.0 product and GitHub release with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. As of September 7, 2026, production remains Sites version 16 at main commit `57b170f`; the flagship reliability work in this branch is an undeployed candidate. See the [candidate review](flagship-candidate-2026-09-07.md) for current validation and the [90-second guide](flagship-reviewer-guide.md) for a compact demonstration.
+The original v1.0.0 release established a public product with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. As of September 7, 2026, production remains Sites version 16 at main commit `57b170f`; the flagship reliability work in this branch is an undeployed candidate. See the [candidate review](flagship-candidate-2026-09-07.md) for current validation and the [90-second guide](flagship-reviewer-guide.md) for a compact demonstration.
+
+## Synthetic research case study: why I kept the instant explanation
+
+**Decision:** Keep selection optional. Always show the model weights and changed players beside the forecast, independent of the three fact slots. Use one decimal for displayed probabilities without rounding the inputs.
+
+**Evidence boundary:** Road to Six Persona Pilot, December 17, 2026, pages 1 and 2. Five separate AI personas, no human participants. This was a keyboard-driven text replay, not live AI, a usability metric, or a production experiment. In the showcase, open `#synthetic-research` to compare the stimuli.
+
+**Hypothesis:** A different selection of approved facts could help a visitor explain a change. Each agent saw one task per condition. The first two facts always gave the calculation and changed player. The instant third fact explained the 20% football weight. The simulated alternative repeated cautions already visible. Three agents saw the instant view first, two saw the alternative first. Both views used the same [frozen source](https://raw.githubusercontent.com/nflverse/nfldata/71a12ace57c76dd0dbf0397d80e00855375195bf/data/games.csv) and all other controls stayed at 100%.
+
+| Dallas at Indianapolis, snapshot October 29, 2026 | Baseline | Scenario | Change |
+|---|---:|---:|---:|
+| Dak Prescott at 50% | 62.3% | 60.5% | -1.8 pp |
+| Jonathan Taylor at 50% | 62.3% | 63.1% | +0.8 pp |
+
+**Result:** Every answer earned 5/5 on the [original rubric](usability-session-kit.md). None of five scored higher with the simulated selection. No unsupported claim appeared. Both conditions hit the ceiling. All agents preferred the instant view. Five instant answers named the weight, compared with zero alternatives. That was exploratory, not a retrospective change to the rubric.
+
+**Engineering follow-up:** With six controls at either 50% or 100%, the original three slots held the weight in all six single changes but none of 57 multi-control scenarios. The [regression test](../tests/synthetic-pilot.test.mjs) renders the new independent result for all 63 combinations, plus baseline and no-market cases. The original v33 build was `694e4bed5a4d2e39d45d590fc07b0899938fdab9` and the frozen data version was `nflverse-2026-10-29-6f881cc9096d`.
+
+**Decision threshold:** Test with five people, verified AI outputs and harder tasks. Record unprompted weight explanations separately. Reconsider paid selection only if at least three paired scores improve, everyone identifies code as the calculation authority, and no unsupported claims appear. No human research, adoption lift or production quality result is claimed.
 
 ## Product context
 
@@ -315,7 +336,7 @@ These results belong to the July release evidence. They do not assert that a lat
 ## Current limitations and next decisions
 
 1. Product adoption targets remain unmeasured because analytics are not implemented. The next flagship evidence opportunity is the five-session voluntary comparison protocol, not an adoption claim.
-2. The original owner-approved showcase evidence gate remains complete through AI proxy pretests and transparent synthetic simulations. No human usability testing has been conducted or claimed. The new candidate research protocol is prepared only; no recruitment or sessions have occurred.
+2. The original owner-approved showcase evidence gate remains complete through AI proxy pretests and transparent synthetic simulations. No human usability testing has been conducted or claimed. The December synthetic comparison was a protocol rehearsal. No human recruitment or sessions have occurred.
 3. The forecast is a transparent showcase baseline, not a production wagering model.
 4. Historical odds and bettor splits remain outside the free-data scope.
 5. Public hosting and the signed-out success-path smoke test were completed on July 30, 2026.

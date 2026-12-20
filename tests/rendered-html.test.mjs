@@ -33,7 +33,7 @@ async function serveBuiltAsset(request) {
   }
 }
 
-async function render(pathname = "/") {
+async function render(pathname = "/", saved = null) {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
@@ -43,6 +43,10 @@ async function render(pathname = "/") {
       headers: { accept: "text/html" },
     }),
     {
+      DB: saved ? { prepare: () => ({ first: async () => ({
+        payload: JSON.stringify(saved), data_version: saved.dataVersion,
+        last_success_at: saved.season.verifiedAt, last_attempt_at: saved.season.verifiedAt, last_error: null,
+      }) }) } : undefined,
       ASSETS: {
         fetch: serveBuiltAsset,
       },
@@ -118,29 +122,67 @@ test("stylesheet custom-property references resolve", async () => {
   assert.deepEqual(unresolved, []);
 });
 
+test("expired first render shows the archived replay without flashing a current forecast", async (t) => {
+  t.mock.timers.setTime(Date.parse("2026-12-14T17:00:00Z"));
+  const html = await (await render()).text();
+  assert.match(html, /Forecast paused for verification/);
+  assert.doesNotMatch(html, /Selected game forecast summary|id="game-select"|Next scheduled:/);
+  assert.equal((html.match(/id="replay"/g) ?? []).length, 1);
+  assert.match(html, /30\.0%/);
+  assert.match(html, /80% market · 20% football/);
+  assert.match(html, /id="synthetic-research"/);
+  assert.match(html, /38\.5%/);
+  assert.match(html, /LA Chargers/);
+  assert.match(html, /Green Bay/);
+  assert.doesNotMatch(html, /2024_01_BAL_KC/);
+});
+
+test("kickoff removes the started game and permits only a clearly labeled future preview", async (t) => {
+  t.mock.timers.setTime(Date.parse(upcomingGame.kickoffAt) + 30_000);
+  const html = (await (await render("/", snapshot)).text()).replaceAll("<!-- -->", "");
+  const select = html.match(/<select[^>]*id="game-select"[\s\S]*?<\/select>/)?.[0] ?? "";
+  assert.match(html, /What-if preview only/);
+  assert.match(html, /class="forecast-basis"><strong>Football only<\/strong><span>No market estimate is used\./);
+  assert.match(html, /class="hero-mix">Football only</);
+  assert.match(html, /Results awaiting verification/);
+  assert.match(html, /Market data excluded from preview/);
+  assert.doesNotMatch(html, /Refresh odds|Prioritize facts with AI|Run the forecast/);
+  assert.ok(!select.includes(upcomingGame.id));
+  assert.ok(select.includes(snapshot.schedule.find((g) => g.week === upcomingGame.week + 1).id));
+  assert.ok(!select.includes(snapshot.schedule.at(-1).id));
+});
+
 test("server renders the Road to Six market lab", async () => {
-  const response = await render();
+  const response = await render("/", snapshot);
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
   assert.match(html, /<title>Road to Six \| Technical PM and Frontier AI Showcase<\/title>/i);
-  assert.match(html, /Frontier AI skills showcase/);
-  assert.match(html, /Football evidence meets market reality/);
+  assert.match(html, /What shifts Dallas/);
+  assert.match(html, /Historical replay/);
+  assert.match(html, /Reveal result/);
+  assert.equal((html.match(/id="replay"/g) ?? []).length, 1);
   assert.match(html, /Interactive forecast/);
-  for (const id of ["forecast", "fantasy", "what-if", "game-day", "fantasy-impact", "reliability"]) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ["forecast", "fantasy", "what-if", "game-day", "fantasy-impact", "reliability", "runtime-evidence"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /Player Decision Lab/);
   assert.match(html, /Two teams\. Recent production\. Real evidence\./);
   assert.match(html, /historical performance leaders, not live fantasy projections/);
   assert.match(html, /Usage what-if lab/);
   assert.match(html, /Change an assumption\. Inspect the arithmetic\./);
-  assert.match(html, /Waiting for complete player usage/);
+  assert.ok(html.includes("Reset usage scenario"));
+  assert.ok(html.includes("Recorded workload"));
+  assert.ok(html.includes("Math reconciled"));
+  assert.ok(html.includes("Local calculation. No AI output used."));
+  assert.ok(!html.includes("Waiting for complete player usage"));
   assert.match(html, /National Weather Service forecasts and alerts/);
   assert.match(html, /no invented fantasy-point adjustment/);
   assert.match(html, /AI Reliability Dashboard/);
   assert.match(html, /saved production snapshot and its latest refresh outcome/);
   assert.match(html, /Separate test evidence:/);
   assert.match(html, /Cowboys Fantasy Impact/);
+  assert.match(html, /Runtime evidence/);
+  assert.doesNotMatch(html, /Last editorial check|Current impact assessment unavailable/);
   assert.doesNotMatch(html, /Synthetic demonstration, not current FantasyPros projections|Fictional player/);
   assert.match(html, /Simulated test/);
   assert.match(html, /Unmeasured/);
@@ -165,12 +207,36 @@ test("server renders the Road to Six market lab", async () => {
   assert.match(html, /Uncertainty to keep in view/);
   assert.match(html, /The Odds API current markets/);
   assert.match(html, /Illustrative uncertainty band/);
-  assert.match(html, /Product strategy, architecture, risk, and release owned by Eric Lawler\. Implemented with Codex\./);
-  assert.match(html, /Review the case/);
+  assert.match(html, /Eric Lawler · Technical Product Manager/);
+  assert.match(html, /chances of winning\?/);
+  assert.match(html, /id="ai-decisions"/);
+  assert.match(html, /id="explain-unknown"/);
+  assert.match(html, /Why code owns the forecast/);
+  assert.match(html, /Synthetic examples/);
+  const clean = html.replaceAll("<!-- -->", "");
+  assert.ok(clean.includes('href="#synthetic-research"'));
+  assert.equal(clean.split('id="synthetic-research"').length, 2);
+  assert.match(clean, /Synthetic research case study · December 17, 2026 · v33/);
+  assert.match(clean, /Five AI personas, no human participants/);
+  assert.match(clean, /0 of 5 scored higher with the alternative/);
+  assert.match(clean, /Next test with people/);
+  assert.match(clean, /<label for="pilot-task">Replay a synthetic task/);
+  assert.match(clean, /Jonathan Taylor at 50%/);
+  assert.match(clean, /62\.3% to 60\.5% · -1\.8 pp/);
+  assert.match(clean, /class="hero-mix">80% market · 20% football</);
+  assert.match(clean, /class="forecast-basis"><strong>80% market · 20% football<\/strong>[\s\S]*?<div class="six-diff">/);
+  const displayed = clean.match(/class="probability-ring"[^>]*><strong>(\d+\.\d%)<\/strong>/)?.[1];
+  assert.ok(displayed);
+  assert.ok(clean.includes(displayed + " Dallas win probability"));
+  assert.ok(clean.includes("The model assigns Dallas a " + displayed + " win probability"));
+  assert.match(html, /My role: product strategy, architecture, risk and release\. Built with Codex\./);
+  assert.match(html, /href="#ai-decisions">Review my AI decisions/);
+  assert.match(html, /All facts fit the default view/);
+  assert.equal((html.match(/name="review-case"/g) ?? []).length, 5);
   assert.match(html, /OpenAI selects comparison context from approved evidence/);
   assert.match(html, /Incremental user value is unmeasured/);
   assert.match(html, /What changed from baseline/);
-  assert.match(html, /Contributions below add to a 50% starting point/);
+  assert.match(html, /Contributions below add to a 50\.0% starting point/);
   assert.match(html, /top four active production leaders/);
   assert.doesNotMatch(html, /2025 PPR points|Historical player baseline: 2025/);
   const quarterback = snapshot.players.find((player) => player.name === "Dak Prescott");
@@ -184,7 +250,7 @@ test("server renders the Road to Six market lab", async () => {
   assert.match(html, /Road to SB # Six/);
   assert.match(html, /aria-label="Road to Super Bowl Six"/);
   assert.match(html, /Ownership and strategy by Eric Lawler\. Implemented with Codex\./);
-  assert.match(html, /Product judgment, made inspectable/);
+  assert.match(html, /What I changed after a live test/);
   assert.match(html, /17 of 17 expected outcomes detected/);
   assert.match(html, /scorecard passed four of four AI and deterministic cases under the earlier contract/);
   assert.match(html, /Reset scenario/);
@@ -318,4 +384,13 @@ test("removes disposable starter content", async () => {
   assert.match(packageJson, /"name": "road-to-six"/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
   await assert.rejects(access(new URL("../app\/_sites-preview", templateRoot)));
+});
+
+test("no usage or impact projection is invented without saved game logs", async () => {
+  const noLogs = structuredClone(snapshot);
+  delete noLogs.usage;
+  const html = await (await render("/", noLogs)).text();
+  assert.ok(html.includes("Waiting for complete player usage"));
+  assert.ok(!html.includes("Recorded workload"));
+  assert.ok(!html.includes("Reset usage scenario"));
 });

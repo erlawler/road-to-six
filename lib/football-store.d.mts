@@ -7,4 +7,4 @@ export type FootballState = {
 };
 export const FOOTBALL_STATE_SELECT: string;
 export function readFootballState(env: { DB?: D1Database }, fallback: FootballSnapshot): Promise<FootballState>;
-export function refreshFootballState(env: { DB?: D1Database }, fallback: FootballSnapshot): Promise<{ status: string; materialChange: boolean; state: FootballState }>;
+export function refreshFootballState(env: { DB?: D1Database }, fallback: FootballSnapshot): Promise<{ status: string; materialChange: boolean; capture?: string; state: FootballState }>;

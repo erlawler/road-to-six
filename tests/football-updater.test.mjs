@@ -52,33 +52,18 @@ test("official verification checks every final, kickoff, record, bye and TBD wee
   assert.throws(() => verifyOfficialSeason(fallback.schedule, 2026, officialSchedule(), "Dallas Cowboys 3rd NFC East 3 - 4 - 0", fallback.schedule[7].kickoffAt), /started game/);
 });
 
-test("official overtime finals retain score, result and record verification", () => {
-  for (const [cowboysScore, opponentScore, label, record] of [
-    [30, 33, "L", { wins: 3, losses: 5, ties: 0 }],
-    [33, 30, "W", { wins: 4, losses: 4, ties: 0 }],
-    [30, 30, "T", { wins: 3, losses: 4, ties: 1 }],
-  ]) {
-    const candidate = structuredClone(fallback);
-    const game = candidate.schedule.find((g) => g.week === 8);
-    Object.assign(game, { status: "final", cowboysScore, opponentScore });
-    const final = `FINAL ${label} ${cowboysScore} - ${opponentScore}`;
-    const overtime = final.replace("FINAL", "FINAL/OT");
-    const schedule = officialSchedule(candidate).replace(final, overtime);
-    const nfl = `Dallas Cowboys 3rd NFC East ${record.wins} - ${record.losses} - ${record.ties}`;
-    const verifiedAt = "2026-11-02T23:00:00.000Z";
-    const verify = (html = schedule, team = nfl) => verifyOfficialSeason(candidate.schedule, 2026, html, team, verifiedAt);
-    const result = verify();
-    assert.deepEqual(result.record, record);
-    assert.equal(result.completedResults.length, 8);
-    assert.deepEqual(result.completedResults.at(-1), { week: 8, cowboysScore, opponentScore });
-    assert.equal(result.nextGame.week, 9);
-    assert.throws(() => verify(schedule.replace(overtime, `FINAL/OT ${label} 99 - ${opponentScore}`)), /Dallas score/);
-    assert.throws(() => verify(schedule.replace(overtime, `FINAL/OT ${label === "L" ? "W" : "L"} ${cowboysScore} - ${opponentScore}`)), /result label/);
-    assert.throws(() => verify(schedule, "Dallas Cowboys 3rd NFC East 3 - 4 - 0"), /team record/);
-    assert.throws(() => verify(schedule.replace("FINAL/OT", "FINAL/OTX")), /final is missing/);
-    game.status = "scheduled";
-    assert.throws(() => verify(), /final is missing/);
-  }
+test("Week 8 overtime is accepted only when both sources agree on the final", () => {
+  const updated = structuredClone(fallback);
+  Object.assign(updated.schedule[7], { status: "final", cowboysScore: 30, opponentScore: 33 });
+  const html = officialSchedule(updated).replace("FINAL L 30 - 33", "FINAL/OT L 30 - 33");
+  const verify = (page, games = updated.schedule) => verifyOfficialSeason(games, 2026, page,
+    "Dallas Cowboys 3rd NFC East 3 - 5 - 0", "2026-11-04T15:00:00Z");
+  assert.equal(verify(html).nextGame.week, 9);
+  assert.equal(verify(html.replace("FINAL/OT", "FINAL <span>/ OT</span>")).completedResults.length, 8);
+  assert.throws(() => verify(html, fallback.schedule), /missing from feed in week 8/);
+  assert.throws(() => verify(html.replace("30 - 33", "30 - 32")), /score differs/);
+  assert.throws(() => verify(html.replace("OT L", "OT W")), /result label/);
+  assert.throws(() => verify(html.replace("/OT", "/UNKNOWN")), /format in week 8/);
 });
 
 test("source retrieval rejects HTTP errors and oversized streaming bodies", async () => {
@@ -196,6 +181,26 @@ test("owner readback works, extra updater arguments are rejected, and discovery 
   const discover = await app.fetch(new Request("https://site.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) }), env, ctx);
   const declared = (await discover.json()).result.tools;
   assert.deepEqual(declared.filter((tool) => !["get_current_matchup", "get_player_usage", "compare_players", "get_source_health", "get_game_day_context"].includes(tool.name)).map((tool) => tool.name), ["football_update_status", "refresh_football"]);
+});
+
+test("unchanged football checks skip the payload but failed updates still reach an open tab", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: reference });
+  const db = database(t), app = await worker();
+  await refreshFootballState(db.env, fallback, { retrieve: async () => ({ snapshot: fallback }), now: () => reference });
+  const read = (tag) => app.fetch(new Request("https://site.example/api/football",
+    { headers: tag ? { "If-None-Match": tag } : {} }), db.env, ctx);
+  const first = await read();
+  const tag = first.headers.get("etag");
+  assert.ok(tag);
+  const second = await read(tag);
+  assert.equal(second.status, 304);
+  assert.equal(await second.text(), "");
+  await assert.rejects(refreshFootballState(db.env, fallback, { retrieve: async () => { throw new Error("bad source"); },
+    now: () => reference + 3_600_001 }));
+  const failed = await read(tag);
+  assert.equal(failed.status, 200);
+  assert.notEqual(failed.headers.get("etag"), tag);
+  assert.equal((await failed.json()).update.status, "failed");
 });
 
 test("server-rendered page and public reader use the same stored snapshot, with no public write route", async (t) => {

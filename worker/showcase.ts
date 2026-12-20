@@ -1,10 +1,35 @@
+import { aiTrends } from "./ai-trends";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState, type FootballState } from "../lib/football-store.mjs";
 import { getCurrentMatchup, getSourceHealth } from "../lib/source-health.mjs";
 import { comparePlayerUsage, getPlayerUsage } from "../lib/player-usage.mjs";
 import { readGameWeather } from "../lib/game-weather.mjs";
 
+import { readProspective } from "../lib/prospective.mjs";
+
 type Env = { DB?: D1Database };
+
+// Indexed seven-day range. Expose only aggregate outcomes, not spend, user
+// activity details, request ids, or prompts. Missing storage is not zero use.
+async function readRuntimeSummary(env: Env, now: number) {
+  if (!env.DB) return null;
+  const from = new Date(now - 7 * 86400000).toISOString();
+  const through = new Date(now).toISOString();
+  try {
+    const row = await env.DB.prepare(`SELECT COUNT(*) AS attempts,
+      COUNT(CASE WHEN mode = 'ai' AND validation_status = 'passed' THEN 1 END) AS validated,
+      COUNT(CASE WHEN mode = 'deterministic' THEN 1 END) AS fallbacks,
+      ROUND(AVG(latency_ms)) AS meanMs
+      FROM ai_run_ledger WHERE created_at >= ? AND created_at <= ? AND mode IN ('ai','deterministic')`)
+      .bind(from, through).first<{ attempts: number; validated: number; fallbacks: number; meanMs: number | null }>();
+    if (!row || ![row.attempts, row.validated, row.fallbacks].every(n => Number.isSafeInteger(n) && n >= 0)
+      || row.attempts !== row.validated + row.fallbacks
+      || (row.attempts ? row.meanMs === null || !Number.isSafeInteger(row.meanMs) || row.meanMs < 0 : row.meanMs !== null)) return null;
+    return { from, through, attempts: row.attempts, validated: row.validated, fallbacks: row.fallbacks, meanMs: row.meanMs };
+  } catch {
+    return null;
+  }
+}
 
 export async function readShowcase(env: Env, state?: FootballState) {
   const football = state ?? await readFootballState(env, bundledSnapshot);
@@ -14,15 +39,20 @@ export async function readShowcase(env: Env, state?: FootballState) {
     ...comparison, status: "unavailable" as const, teams: [], leaders: [],
     reasons: [matchup.reason ?? "Current matchup verification is unavailable."],
   };
-  const weather = await readGameWeather(env, football.snapshot, { now: () => now, verified: matchup.status === "verified" });
+  const [weather, runtime, prospective, daily] = await Promise.all([
+    readGameWeather(env, football.snapshot, { verified: matchup.status === "verified" }),
+    readRuntimeSummary(env, now),
+    readProspective(env, football, now),
+    aiTrends(env.DB, now),
+  ]);
   return { schemaVersion: "showcase-v1", dataVersion: football.snapshot.dataVersion,
     observedAt: new Date(now).toISOString(), matchup, usage,
-    health: getSourceHealth(football, now), weather };
+    health: { ...getSourceHealth(football, now), runtime, prospective, daily }, weather };
 }
 
 export async function readEvidenceTool(name: string, args: Record<string, unknown>, env: Env) {
   const state = await readFootballState(env, bundledSnapshot), now = Date.now();
-  if (name === "get_source_health") return getSourceHealth(state, now);
+  if (name === "get_source_health") return { ...getSourceHealth(state, now), runtime: await readRuntimeSummary(env, now) };
   const matchup = getCurrentMatchup(state, now);
   if (name === "get_current_matchup") return matchup;
   if (matchup.status !== "verified") return { status: "unavailable", reason: matchup.reason, matchup };

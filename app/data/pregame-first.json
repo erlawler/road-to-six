@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-12-20T20:47:17.808Z",
+  "asOf": "2026-12-20",
+  "dataVersion": "nflverse-2026-12-20-dfc6307b0795",
+  "sourceChecked": "2026-12-20T14:01:12.045Z",
+  "gameId": "2026_15_DAL_LA",
+  "week": 15,
+  "kickoffAt": "2026-12-20T21:25:00.000Z",
+  "opponent": "LA",
+  "venue": "away",
+  "dallasElo": 1438.929708055458,
+  "opponentElo": 1583.1981904116717,
+  "dallasLine": 180,
+  "opponentLine": -216,
+  "model": "elo-market-v1.2.0",
+  "football": 0.24102254575396045,
+  "market": 0.3431798436142485,
+  "blend": 0.3227483840421909
+}

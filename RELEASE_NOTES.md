@@ -1,6 +1,20 @@
-# Road to Six 1.0.0
+# Road to Six release record
 
-**Historical release notes:** The checks and hosting versions below describe the July 2026 release. The September flagship candidate is undeployed and has [separate release notes and validation](docs/flagship-candidate-2026-09-07.md).
+## December 20, 2026 | Source reconciliation and evaluation
+
+[Live product](https://road-to-six-erl.erlrickylre.chatgpt.site) · [Reviewer guide](docs/flagship-reviewer-guide.md) · [Comparison protocol](docs/selection-comparison.md)
+
+The baseline review confirmed Sites v33 as the December 17 publication. The December 19 v34 save was source only. GitHub had remained on an older tree. Commit `64ca2da` reproduces that v34 source tree. Commit `08b31eb` adds the first pregame observation, captured before the scheduled kickoff and independently reproducible from its [published inputs](app/data/pregame-first.json). A branch or saved version alone does not prove deployment.
+
+This release brings the source, decision review, coverage checks, safer roster handling, offline contracts and operator controls into the same repository. It separates recorded visitor outcomes, synthetic reliability checks, fixed-input comparison trials and the [prospective forecast evaluation](docs/prospective-forecast.md). The five-person study remains open.
+
+The [July review](docs/release-review.md) and [September candidate](docs/flagship-candidate-2026-09-07.md) are archived release evidence. Hosting version numbers and Git commits identify different systems.
+
+## July 2026 archive
+
+### Road to Six 1.0.0
+
+**Historical release notes:** The checks and hosting versions below describe the July 2026 release. The September flagship candidate was undeployed at review and has [separate release notes and validation](docs/flagship-candidate-2026-09-07.md).
 
 **Prepared:** July 27, 2026
 **Release state:** Public on GitHub and Sites

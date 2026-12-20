@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FootballState } from "@/lib/football-store.mjs";
 import { cowboysSeasonState } from "@/lib/season-state.mjs";
-import { fantasyImpactForContext } from "@/lib/fantasy-impact.mjs";
+import { fantasyImpactForContext, workloadImpact } from "@/lib/fantasy-impact.mjs";
 import type { FantasyContext } from "@/lib/fantasy.mjs";
-import type { UsageComparison } from "@/lib/player-usage.mjs";
+import { comparePlayerUsage, type UsageComparison } from "@/lib/player-usage.mjs";
 import type { GameWeather } from "@/lib/game-weather.mjs";
 import { UsageComparisonView, UsageWhatIf } from "./usage-showcase";
 import { ReliabilityTower, GameDayContext, type SourceHealthView } from "./source-showcase";
@@ -16,9 +16,10 @@ type ShowcaseRead = {
   usage: UsageComparison; health: SourceHealthView; weather: GameWeather;
 };
 
-export default function FantasyShowcase({ football, now, readFailed }: { football: FootballState; now: number | null; readFailed: boolean }) {
+export default function FantasyShowcase({ football, now, readFailed, receiptId }: { receiptId?: string; football: FootballState; now: number | null; readFailed: boolean }) {
   const [payload, setPayload] = useState<ShowcaseRead | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [selection, setSelection] = useState({ window: "", id: "" });
   const [loading, setLoading] = useState(true);
   const [readNumber, setReadNumber] = useState(0);
   const lastReadAt = useRef(0);
@@ -33,17 +34,17 @@ export default function FantasyShowcase({ football, now, readFailed }: { footbal
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 20_000);
     lastReadAt.current = Date.now();
-    setLoading(true); setReadError(null); setPayload(null);
+    setLoading(true); setReadError(null);
     fetch("/api/showcase", { cache: "no-store", signal: controller.signal }).then(async (response) => {
-      if (!response.ok) throw new Error("The source-health read did not complete. No new player or weather conclusion is shown.");
+      if (!response.ok) throw new Error("The source-health read did not complete. Weather and runtime details are temporarily unavailable.");
       const result = await response.json() as ShowcaseRead;
       if (result.schemaVersion !== "showcase-v1" || result.dataVersion !== football.snapshot.dataVersion || !Array.isArray(result.usage?.teams) || !Array.isArray(result.health?.trace) || !result.health?.coverage || !result.weather?.alerts) throw new Error("The evidence response does not match the current football snapshot. Recheck after the football snapshot updates.");
       if (active) setPayload(result);
     }).catch((error: unknown) => {
-      if (active) setReadError(error instanceof Error && error.name !== "AbortError" ? error.message : "The evidence read timed out. Recheck when the source is available.");
+      if (active) { setPayload(null); setReadError(error instanceof Error && error.name !== "AbortError" ? error.message : "The evidence read timed out. Recheck when the source is available."); }
     }).finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [football.snapshot.dataVersion, readNumber]);
+  }, [football.snapshot.dataVersion, football.snapshot.manifest.reviewedAt, state.calendarWeek, readNumber, receiptId]);
 
   useEffect(() => {
     const refreshVisibleEvidence = () => {
@@ -55,20 +56,45 @@ export default function FantasyShowcase({ football, now, readFailed }: { footbal
     return () => { window.removeEventListener("focus", refreshVisibleEvidence); document.removeEventListener("visibilitychange", refreshVisibleEvidence); window.clearInterval(interval); };
   }, []);
 
-  const sameVersion = payload?.dataVersion === football.snapshot.dataVersion;
-  const usage = sameVersion && verified ? payload?.usage ?? null : null;
-  const unavailable = readError ?? (!verified ? "Current matchup or football verification is pending. No current comparison or scenario result is asserted." : null);
+  const sameVersion = !readError && payload?.dataVersion === football.snapshot.dataVersion;
+  // The verified snapshot already contains the usage rows. Never block them on NWS.
+  const usage = verified ? comparePlayerUsage(football.snapshot, now) : null;
+  const selectionWindow = football.snapshot.dataVersion + ":" + state.calendarWeek;
+  const selectPlayer = (id: string) => setSelection({ window: selectionWindow, id });
+  const cards = workloadImpact(usage, currentContext, now ?? Number.NaN);
+  const weather = sameVersion && verified && (!payload?.weather.matchup || (payload.weather.matchup.id === state.nextGame?.id
+    && payload.weather.matchup.kickoffAt === state.nextGame.kickoffAt && payload.weather.matchup.week === state.calendarWeek))
+    ? payload?.weather ?? null : null;
+  const unavailable = !verified ? "Current matchup or football verification is pending. No current comparison or scenario result is asserted." : null;
 
   return <>
-    <UsageComparisonView usage={usage} loading={loading} reason={unavailable} currentWeek={state.calendarWeek} bye={state.byeWeek !== null} />
-    <UsageWhatIf key={`${football.snapshot.dataVersion}:${state.calendarWeek}`} usage={usage} />
+    <UsageComparisonView usage={usage} loading={now === null} reason={unavailable} currentWeek={state.calendarWeek} bye={state.byeWeek !== null} />
+    <UsageWhatIf key={selectionWindow} usage={usage} playerId={selection.window === selectionWindow ? selection.id : ""} onSelect={selectPlayer} />
     <ReliabilityTower health={sameVersion ? payload?.health ?? null : null} loading={loading} error={readError} onRefresh={() => setReadNumber((value) => value + 1)} />
-    <GameDayContext weather={sameVersion && verified ? payload?.weather ?? null : null} loading={loading} />
+    <GameDayContext weather={weather} loading={loading} />
     <section className="fantasy-impact-section" id="fantasy-impact" aria-labelledby="fantasy-impact-title">
-      <div className="section-heading compact"><span className="section-number">NEWS</span><div><span className="eyebrow">Cowboys Fantasy Impact</span><h2 id="fantasy-impact-title">Separate the report from the inference.</h2><p>Public practice participation, its possible fantasy relevance, and what the evidence cannot tell us.</p></div></div>
-      <p className="fantasy-impact-status"><strong>{impact.status === "current" ? "Reviewed evidence available" : "Current impact assessment unavailable"}</strong> · Last editorial check: {evidenceTime(impact.checkedAt)} · Expires: {evidenceTime(impact.expiresAt)}.</p>
-      {impact.cards.length ? <div className="fantasy-impact-grid">{impact.cards.map((card) => <article className="fantasy-impact-card" key={card.id}><span className="fixture-label">Week {card.week} · Public participation</span><h3>{card.player}</h3><dl><div><dt>Reported fact</dt><dd>{card.fact}</dd></div><div><dt>Fantasy interpretation</dt><dd>{card.interpretation}</dd></div><div><dt>Uncertainty</dt><dd>{card.uncertainty}</dd></div></dl><a href={card.sourceUrl} target="_blank" rel="noreferrer">{card.sourceName}</a><small>{card.dateNote}</small></article>)}</div> : <div className="fantasy-abstention">{impact.reasons.map((reason) => <p key={reason}>{reason}</p>)}<a href="https://www.dallascowboys.com/team/injury-report/" target="_blank" rel="noreferrer">Check the official participation report</a></div>}
-      <p className="fantasy-provenance">{impact.notice} This is a dated editorial check with a 24-hour validity window, not a live news feed. New evidence requires a fresh review.</p>
+      <div className="section-heading compact"><span className="section-number">PPR</span><div>
+        <span className="eyebrow">Cowboys Fantasy Impact</span><h2 id="fantasy-impact-title">How much does workload change scoring?</h2>
+        <p>Dallas leaders from the last three games. Each what-if changes one input and holds efficiency and team targets constant. These are examples, not player projections.</p>
+      </div></div>
+      {cards.length && usage?.source ? <>
+        <p className="fantasy-impact-status"><strong>Week {state.calendarWeek} · Dallas vs. {game?.opponentName}</strong> · <a href={usage.source.url}>nflverse weekly stats</a> · Updated {evidenceTime(usage.source.updatedAt)} · Verified {evidenceTime(usage.source.reviewedAt)}</p>
+        <div className="fantasy-impact-grid">{cards.map(({ player, metric, total, baseline, scenario, delta }) =>
+          <article className="fantasy-impact-card" key={metric + player.id}>
+            <span className="fixture-label">{metric === "targets" ? "Target leader" : "Carry leader"} · {player.position}</span>
+            <h3>{player.name}</h3>
+            <dl>
+              <div><dt>Recorded workload</dt><dd><strong>{player[metric]} of {total} Dallas {metric} ({(100 * player[metric] / total).toFixed(1)}%)</strong><br />
+                {player.weekly.map(row => "W" + row.week + ": " + row[metric]).join(" · ")}</dd></div>
+              <div><dt>What if {metric === "targets" ? "target share fell 5 percentage points" : "he had 3 fewer carries per game"}?</dt>
+                <dd><strong>{delta > 0 ? "+" : ""}{delta.toFixed(2)} PPR per game</strong><br />{baseline.toFixed(2)} recorded average to {scenario.toFixed(2)} in this scenario.</dd></div>
+            </dl>
+            <a href="#what-if" onClick={() => selectPlayer(player.id)}>Adjust {player.name}&apos;s workload</a>
+          </article>
+        )}</div>
+      </> : <p className="fantasy-impact-status">{state.byeWeek !== null ? "Dallas is on a bye." : now === null ? "Checking the latest game logs." : usage?.reasons[0] ?? "Workload comparisons require three recorded games and a verified upcoming kickoff this week."}</p>}
+      {impact.cards.length ? <div className="fantasy-impact-grid">{impact.cards.map((card) => <article className="fantasy-impact-card" key={card.id}><span className="fixture-label">Week {card.week} · Public participation</span><h3>{card.player}</h3><dl><div><dt>Reported fact</dt><dd>{card.fact}</dd></div><div><dt>Fantasy interpretation</dt><dd>{card.interpretation}</dd></div><div><dt>Uncertainty</dt><dd>{card.uncertainty}</dd></div></dl><a href={card.sourceUrl} target="_blank" rel="noreferrer">{card.sourceName}</a><small>{card.dateNote}</small></article>)}</div> : null}
+      <p className="fantasy-provenance">{impact.status === "current" ? impact.notice : "Recent usage does not establish game availability. No current participation assessment is verified here."}{" "}<a href="https://www.dallascowboys.com/team/injury-report/" target="_blank" rel="noreferrer">Check the official participation report</a>.</p>
     </section>
   </>;
 }

@@ -1,3 +1,5 @@
+import { aiTrends } from "./ai-trends";
+import { selectionCases, selectionInput, selectionModels } from "../evals/selection-benchmark.mjs";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState } from "../lib/football-store.mjs";
 import { footballSnapshotFreshness } from "../lib/source-freshness.mjs";
@@ -12,6 +14,7 @@ import {
 import {
   calculateForecast,
   deterministicExplanation,
+  formatProbability,
   MODEL_VERSION,
   moneylineToImplied,
   removeVig,
@@ -49,6 +52,7 @@ type RuntimeEnv = {
   OPENAI_MODEL?: string;
   AI_MONTHLY_BUDGET_USD?: string;
   BUDGET_STATUS_TOKEN?: string;
+  RELEASE_COMPARISON_TOKEN?: string;
 };
 
 type AIBudgetStatusRow = {
@@ -742,19 +746,6 @@ async function resolveTrustedMarket(env: RuntimeEnv, game: SnapshotGame, snapsho
   };
 }
 
-function makeForecast(game: SnapshotGame, controls: ScenarioControls, snapshot: typeof bundledSnapshot) {
-  const opponent = snapshot.opponents[game.opponent as keyof typeof snapshot.opponents];
-  return calculateForecast({
-    game: {
-      ...game,
-      venue: game.venue as "home" | "away" | "neutral",
-      opponentStarName: opponent?.leaders[0]?.name,
-    },
-    ratings: snapshot.ratings,
-    controls,
-  });
-}
-
 function extractOutputText(response: Record<string, unknown>) {
   const output = Array.isArray(response.output) ? response.output : [];
   for (const item of output) {
@@ -815,7 +806,8 @@ async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
-      redirect: "error",
+      // Never forward credentials. Reject 3xx below, including on older Workers.
+      redirect: "manual",
       signal: AbortSignal.timeout(8_000),
     });
   } catch (error) {
@@ -841,14 +833,14 @@ async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
 
 async function createAIExplanation(
   env: RuntimeEnv,
-  game: SnapshotGame,
+  game: SnapshotGame & { opponentStarName?: string },
   controls: ScenarioControls,
   forecast: ForecastResult,
   sourceUpdatedAt: string,
   usage: RuntimeUsage,
 ) {
   const model = env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
-  const comparisonEvidence = buildComparisonEvidence({ forecast, controls });
+  const comparisonEvidence = buildComparisonEvidence({ forecast, controls, opponentStarName: game.opponentStarName });
   const first = await openAIRequest(env, buildInitialForecastExplanationRequest({
     model,
     game,
@@ -916,7 +908,7 @@ async function createAIExplanation(
     });
   }
   const governedExplanation = {
-    summary: `The governed forecast assigns Dallas a ${Math.round(forecast.probability * 100)}% win probability against ${game.opponentName}.`,
+    summary: `The governed forecast assigns Dallas a ${formatProbability(forecast.probability)} win probability against ${game.opponentName}.`,
     drivers: explanation.drivers,
     uncertainty: explanation.uncertainty,
     disclaimer: CANONICAL_AI_DISCLAIMER,
@@ -988,7 +980,7 @@ async function terminalForecastResponse(
 ) {
   if (persistRunLedger) await writeRunLedger(env, receipt);
   return jsonResponse(
-    { ...body, reliability: receipt },
+    { accounting: "none", ...body, reliability: receipt },
     status,
     additionalHeaders,
   );
@@ -1073,19 +1065,16 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
   const buildScenario = (
     context: Awaited<ReturnType<typeof resolveTrustedMarket>>,
   ) => {
-    const forecast = makeForecast(context.game, controls, snapshot);
-    const fallback = deterministicExplanation({
-      forecast,
-      game: {
-        ...context.game,
-        venue: context.game.venue as "home" | "away" | "neutral",
-        opponentStarName:
-          snapshot.opponents[context.game.opponent as keyof typeof snapshot.opponents]
-            ?.leaders[0]?.name,
-      },
-    });
+    // Resolve the player once from the trusted matchup, never from a request label.
+    const game = {
+      ...context.game,
+      venue: context.game.venue as "home" | "away" | "neutral",
+      opponentStarName: snapshot.opponents[context.game.opponent as keyof typeof snapshot.opponents]?.leaders[0]?.name,
+    };
+    const forecast = calculateForecast({ game, ratings: snapshot.ratings, controls });
+    const fallback = deterministicExplanation({ forecast, game });
     return {
-      game: context.game,
+      game,
       marketEvidence: context.evidence,
       forecast,
       fallback,
@@ -1101,6 +1090,7 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
       estimatedCostMicros?: number;
       retryAfterSeconds?: number;
       status?: number;
+      accounting?: "reserve" | "usage";
       persistRunLedger?: boolean;
     } = {},
   ) => {
@@ -1124,6 +1114,7 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
       forecast: scenario.forecast,
       explanation: scenario.fallback,
       fallbackReason: FALLBACK_REASON_MESSAGES[reasonCode],
+      accounting: options.accounting ?? "none",
       marketEvidence: scenario.marketEvidence,
     }, receipt, options.status ?? 200, headers, options.persistRunLedger ?? false);
   };
@@ -1178,11 +1169,13 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
     reservation,
     usage,
   );
+  const accounting = usage.usageUncertain || !reconciliation.reconciled ? "reserve" : "usage";
   if (failure || !explanation) {
     return fallbackResponse(scenario, failure?.reasonCode ?? "runtime_error", {
       validationStatus: failure?.validationStatus ?? "not_run",
       usage,
       estimatedCostMicros: reconciliation.estimatedCostMicros,
+      accounting,
       persistRunLedger: true,
     });
   }
@@ -1204,6 +1197,7 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
       forecast,
       explanation,
       marketEvidence,
+      accounting,
     }, receipt);
 }
 
@@ -1295,6 +1289,7 @@ async function operatorBudgetStatus(env: RuntimeEnv) {
     outputTokens: Math.max(0, row?.output_tokens ?? 0),
     updatedAt: row?.updated_at ?? null,
     standardSmokeTestAllowed,
+    dailyExplanationCosts: await aiTrends(env.DB, Date.now(), true),
   };
 }
 
@@ -1358,101 +1353,23 @@ function medianMoneyline(values: number[]) {
     : Math.round(100 * (1 - probability) / probability);
 }
 
-type OddsFailureReason =
-  | "provider_authentication_failed"
-  | "provider_quota_exhausted"
-  | "provider_rate_limited"
-  | "provider_http_error"
-  | "provider_timeout"
-  | "provider_connection_failed"
-  | "provider_invalid_response";
-
-class OddsProviderError extends Error {
-  constructor(readonly reasonCode: OddsFailureReason, readonly upstreamStatus: number | null = null) {
-    super(reasonCode);
-  }
-}
-
-function oddsRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-async function readOddsProviderBody(response: Response): Promise<unknown> {
-  const maxBytes = response.ok ? 2_000_000 : 16_384;
-  const invalid = () => new OddsProviderError("provider_invalid_response", response.status);
-  if (!response.body) throw invalid();
-  if (Number(response.headers.get("content-length")) > maxBytes) {
-    void response.body.cancel().catch(() => {});
-    throw invalid();
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0, text = "";
-  while (true) {
-    const part = await reader.read();
-    if (part.done) break;
-    bytes += part.value.byteLength;
-    if (bytes > maxBytes) {
-      void reader.cancel().catch(() => {});
-      throw invalid();
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-  try { return JSON.parse(text + decoder.decode()); }
-  catch { throw invalid(); }
-}
-
-async function fetchOddsEvents(apiKey: string) {
+async function fetchOddsPayload(env: RuntimeEnv) {
+  if (!env.THE_ODDS_API_KEY) throw new Error("Odds provider is not configured");
   const url = new URL("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds/");
-  url.searchParams.set("apiKey", apiKey);
+  url.searchParams.set("apiKey", env.THE_ODDS_API_KEY);
   url.searchParams.set("regions", "us");
   url.searchParams.set("markets", "h2h,spreads,totals");
   url.searchParams.set("oddsFormat", "american");
   url.searchParams.set("dateFormat", "iso");
-  const signal = AbortSignal.timeout(8_000);
-  let upstreamStatus: number | null = null;
-  try {
-    const response = await fetch(url, { signal, redirect: "error" });
-    upstreamStatus = response.status;
-    if (!response.ok) {
-      // Map only documented codes. Never return provider messages, URLs or credentials.
-      let code: unknown;
-      try {
-        const body = await readOddsProviderBody(response);
-        if (oddsRecord(body)) code = body.error_code;
-      } catch { /* HTTP status remains useful for non-JSON gateway responses. */ }
-      const reason: OddsFailureReason = code === "OUT_OF_USAGE_CREDITS" ? "provider_quota_exhausted"
-        : code === "EXCEEDED_FREQ_LIMIT" || response.status === 429 ? "provider_rate_limited"
-        : ["MISSING_KEY", "INVALID_KEY", "DEACTIVATED_KEY"].includes(String(code)) || [401, 403].includes(response.status) ? "provider_authentication_failed"
-        : "provider_http_error";
-      throw new OddsProviderError(reason, response.status);
-    }
-    const events = await readOddsProviderBody(response);
-    if (!Array.isArray(events) || !events.every(oddsRecord)) {
-      throw new OddsProviderError("provider_invalid_response", response.status);
-    }
-    return events;
-  } catch (error) {
-    if (error instanceof OddsProviderError) throw error;
-    throw new OddsProviderError(signal.aborted || (error instanceof DOMException && error.name === "TimeoutError")
-      ? "provider_timeout" : "provider_connection_failed", upstreamStatus);
-  }
-}
-
-async function fetchOddsPayload(env: RuntimeEnv) {
-  const apiKey = env.THE_ODDS_API_KEY?.trim();
-  if (!apiKey) throw new Error("Odds provider is not configured");
-  const events = await fetchOddsEvents(apiKey);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "manual" });
+  if (!response.ok) throw new Error(`Odds provider returned status ${response.status}`);
+  const events = await response.json() as Array<Record<string, unknown>>;
   const dallasEvents = events.filter(
     (event) => event.home_team === "Dallas Cowboys" || event.away_team === "Dallas Cowboys",
   );
 
   const normalized: Array<Record<string, unknown>> = dallasEvents.map((event) => {
-    if (typeof event.id !== "string" || typeof event.home_team !== "string" || typeof event.away_team !== "string"
-      || typeof event.commence_time !== "string" || !Number.isFinite(Date.parse(event.commence_time))) {
-      throw new OddsProviderError("provider_invalid_response", 200);
-    }
-    const bookmakers = Array.isArray(event.bookmakers) ? event.bookmakers.filter(oddsRecord) : [];
+    const bookmakers = Array.isArray(event.bookmakers) ? event.bookmakers as Array<Record<string, unknown>> : [];
     const opponentTeam = event.home_team === "Dallas Cowboys" ? event.away_team : event.home_team;
     const cowboysMoneylines: number[] = [];
     const opponentMoneylines: number[] = [];
@@ -1464,14 +1381,14 @@ async function fetchOddsPayload(env: RuntimeEnv) {
     const reportedMarketUpdates: string[] = [];
 
     for (const bookmaker of bookmakers) {
-      const markets = Array.isArray(bookmaker.markets) ? bookmaker.markets.filter(oddsRecord) : [];
+      const markets = Array.isArray(bookmaker.markets) ? bookmaker.markets as Array<Record<string, unknown>> : [];
       let bookCowboysMoneyline: number | null = null;
       let bookOpponentMoneyline: number | null = null;
       let hasSpread = false;
       let hasTotal = false;
       const bookUpdates: string[] = [];
       for (const market of markets) {
-        const outcomes = Array.isArray(market.outcomes) ? market.outcomes.filter(oddsRecord) : [];
+        const outcomes = Array.isArray(market.outcomes) ? market.outcomes as Array<Record<string, unknown>> : [];
         if (market.key === "h2h") {
           for (const outcome of outcomes) {
             const price = typeof outcome.price === "number" ? outcome.price : NaN;
@@ -1562,7 +1479,7 @@ async function oddsResponse(env: RuntimeEnv) {
   const cached = await readOddsCache(env);
   if (cached) return jsonResponse(cached, 200, oddsCacheHeaders(cached));
 
-  if (!env.THE_ODDS_API_KEY?.trim()) {
+  if (!env.THE_ODDS_API_KEY) {
     return jsonResponse({
       status: "configuration_required",
       message: "Using the bundled nflverse market snapshot until a free odds key is configured.",
@@ -1631,11 +1548,9 @@ async function oddsResponse(env: RuntimeEnv) {
       200,
       oddsCacheHeaders(payload),
     );
-  } catch (error) {
+  } catch {
     return jsonResponse({
       status: "upstream_unavailable",
-      reasonCode: error instanceof OddsProviderError ? error.reasonCode : "odds_processing_failed",
-      upstreamStatus: error instanceof OddsProviderError ? error.upstreamStatus : null,
       retryAfterSeconds: ODDS_REFRESH_COOLDOWN_SECONDS,
     }, 502, {
       "Retry-After": String(ODDS_REFRESH_COOLDOWN_SECONDS),
@@ -1643,8 +1558,74 @@ async function oddsResponse(env: RuntimeEnv) {
   }
 }
 
+// Temporary fixed-input qualification run. No visitor input, free-form prompts,
+// model names, stored provider output, or reliance on the read-only budget key.
+async function comparisonTrial(request: Request, env: RuntimeEnv) {
+  const deny = (status: number) => jsonResponse({ available: false }, status, operatorBudgetHeaders());
+  const key = env.RELEASE_COMPARISON_TOKEN?.trim();
+  const token = bearerToken(request);
+  if (!key || key.length < 40 || !token || token.length > 128 ||
+      Date.now() >= Date.parse("2026-12-21T19:30:00Z") ||
+      request.method !== "POST" || request.body !== null || new URL(request.url).search ||
+      request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+      !(await tokensMatch(key, token))) return deny(404);
+  const slot = request.headers.get("X-Comparison-Slot") ?? "";
+  if (!/^[0-7]$/.test(slot)) return deny(400);
+  const index = Math.floor(Number(slot) / 2);
+  const model = selectionModels[Number(slot) % 2];
+  const db = env.DB;
+  if (!db || !env.OPENAI_API_KEY || !isApprovedOpenAIModel(model) ||
+      requestReservationMicros(model) > 55000 || selectionCases.length !== 4) return deny(503);
+  const runtime = { ...env, OPENAI_API_KEY: env.OPENAI_API_KEY, DB: db,
+    OPENAI_MODEL: model, AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD };
+  const { game, controls, forecast } = selectionInput(index);
+  const started = Date.now();
+  // Even concurrent calls cannot spend twice. A fault after claiming burns the
+  // slot. The eight slots reserve at most $0.32 with the checked-in rate table.
+  await db.prepare("CREATE TABLE IF NOT EXISTS selection_trials_20261220 (slot INTEGER PRIMARY KEY, receipt TEXT)").run();
+  const claimed = await db.prepare("INSERT OR IGNORE INTO selection_trials_20261220 (slot) VALUES (?)").bind(Number(slot)).run();
+  if (!claimed.success) return deny(503);
+  if (claimed.meta.changes !== 1) {
+    const cached = await db.prepare("SELECT receipt FROM selection_trials_20261220 WHERE slot = ?")
+      .bind(Number(slot)).first<{receipt:string|null}>();
+    return cached?.receipt ? jsonResponse(JSON.parse(cached.receipt), 200, operatorBudgetHeaders()) : deny(409);
+  }
+  const rate = await consumeAnonymousAIRateLimit(runtime);
+  if (!rate.allowed) return deny(429);
+  const reservation = await reserveBudget(runtime);
+  if (!reservation.ok) return deny(503);
+  const usage: RuntimeUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, usageUncertain: false };
+  let failure: RuntimeAIError | null = null;
+  let ids: unknown = null;
+  try {
+    const explanation = await createAIExplanation(runtime, game, controls, forecast, game.sourceUpdatedAt, usage);
+    ids = explanation.comparisonEvidence.map(item => item.id);
+  } catch (error) {
+    failure = runtimeFailure(error);
+    usage.usageUncertain ||= failure.usageUncertain;
+  }
+  const cost = await reconcileBudget(runtime, reservation, usage);
+  const report = {
+    slot: Number(slot), caseId: selectionCases[index].id, model,
+    startedAt: new Date(started).toISOString(), latencyMs: Date.now() - started,
+    validation: failure ? "fallback" : "passed", failure: failure?.reasonCode ?? null, ids,
+    accounting: usage.usageUncertain || !cost.reconciled ? "reserve" : "usage",
+    estimatedMicros: cost.estimatedCostMicros, reservedMicros: reservation.reservedMicros,
+    inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
+    probability: forecast.probability, modelVersion: forecast.modelVersion, sourceChecked: game.sourceUpdatedAt,
+    prompt: AI_PROMPT_VERSION, contract: AI_CONTRACT_VERSION, evaluation: AI_EVAL_VERSION,
+  };
+  await db.prepare("UPDATE selection_trials_20261220 SET receipt = ? WHERE slot = ?")
+    .bind(JSON.stringify(report), Number(slot)).run();
+  return jsonResponse(report, 200, operatorBudgetHeaders());
+}
+
 export async function handleApiRequest(request: Request, env: RuntimeEnv) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/release-comparison") {
+    try { return await comparisonTrial(request, env); }
+    catch { return jsonResponse({ available: false }, 503, operatorBudgetHeaders()); }
+  }
   if (url.pathname === "/api/forecast" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {

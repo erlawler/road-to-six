@@ -62,7 +62,7 @@ scenario points = historical rushing standard points per carry × assumed carrie
 
 Rushing and receiving rates include their touchdowns, two-point conversions, and lost fumbles. Passing, special-teams, and other scoring remain fixed at their historical per-game average. Inputs are finite carries from 0 to 40, target share from 0 to 1 (shown as 0 to 100%), and PPR, half-PPR, or standard scoring. A requested role without observed carries or targets abstains instead of inventing an efficiency. Reset restores the exact baseline; display rounding does not change stored assumptions. This is a sensitivity scenario holding efficiency and team passing volume constant, not a prediction, causal effect, injury assessment, opponent adjustment, or game-win forecast.
 
-The [official nflverse schedule](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html) describes player-stat updates after game days and Wednesday night/Thursday corrections. The existing Wednesday 08:00 America/Chicago task is preserved. It can run before those corrections; source update and review times remain visible instead of implying corrections were already incorporated.
+The [official nflverse schedule](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html) describes player-stat updates after game days and Wednesday night/Thursday corrections. The existing task checks daily at 08:00 America/Chicago through January 15, 2027. It can run before those corrections; source update and review times remain visible instead of implying corrections were already incorporated.
 
 ## Reproduce and verify
 

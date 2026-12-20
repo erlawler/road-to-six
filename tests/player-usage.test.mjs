@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { buildPlayerUsage, calculateUsageScenario, comparePlayerUsage, getPlayerUsage } from "../lib/player-usage.mjs";
+import { workloadImpact } from "../lib/fantasy-impact.mjs";
 import { footballContentHash } from "../lib/football-sources.mjs";
 
 const numericFields = ["carries", "targets", "receptions", "rushing_yards", "receiving_yards", "rushing_tds", "receiving_tds", "passing_yards", "passing_tds", "passing_interceptions", "passing_2pt_conversions", "rushing_2pt_conversions", "receiving_2pt_conversions", "sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost", "special_teams_tds", "fantasy_points", "fantasy_points_ppr"];
@@ -170,4 +171,25 @@ test("review-only metadata does not create a false material football change", as
   assert.equal(await footballContentHash(snapshot), await footballContentHash(same));
   same.usage.teams.DAL.players[0].totalPpr += 1;
   assert.notEqual(await footballContentHash(snapshot), await footballContentHash(same));
+});
+
+test("impact separates recorded workloads and one-variable changes; rejects wrong or stale evidence", () => {
+  const now = Date.parse("2026-09-30T12:00:00Z");
+  const kickoffAt = "2026-10-04T19:00:00Z";
+  const context = { verified: true, season: 2026, week: 5, opponentTeam: "NYG", cowboysTeam: "DAL", kickoffAt };
+  const usage = { status: "available", matchup: { season: 2026, week: 5, opponent: "NYG", kickoffAt },
+    teams: [build()], source: { updatedAt: fixture().source.sourceUpdatedAt, reviewedAt: fixture().reviewedAt } };
+  const cards = workloadImpact(usage, context, now);
+  assert.deepEqual(cards.map(c => [c.player.name, c.metric, c.baseline, c.scenario, c.delta]), [
+    ["Receiver", "targets", 13, 11.7, -1.3], ["Back", "carries", 13, 11.5, -1.5],
+  ]);
+  assert.equal(usage.teams[0].usageLeaders.targets[0].scenarioBaseline.targetShare, 0.5);
+  for (const change of [{ bye: true }, { week: 6 }, { opponentTeam: "SEA" }, { verified: false }, { kickoffAt: null }]) {
+    assert.deepEqual(workloadImpact(usage, { ...context, ...change }, now), []);
+  }
+  assert.deepEqual(workloadImpact(usage, context, Date.parse(kickoffAt)), []);
+  assert.deepEqual(workloadImpact({ ...usage, status: "unavailable" }, context, now), []);
+  assert.deepEqual(workloadImpact({ ...usage, source: { ...usage.source, reviewedAt: "2026-09-10" } }, context, now), []);
+  usage.teams[0].usageLeaders.targets[0].weekly[1].recorded = false;
+  assert.deepEqual(workloadImpact(usage, context, now).map(c => c.metric), ["carries"]);
 });

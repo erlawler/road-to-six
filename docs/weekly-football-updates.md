@@ -1,4 +1,4 @@
-# Weekly football update operations
+# In-season football update operations
 
 This document defines the approved updater workflow. Code being present does not prove the owner connection or schedule is enabled. Confirm the Site's linked task and a successful hosted update before reporting activation.
 
@@ -26,16 +26,32 @@ The shared D1 lease prevents overlapping work. Repeated calls within one hour do
 1. Reopen the linked Road to Six Site through Sites and confirm the same identity and connection. This document is retrievable from `https://github.com/erlawler/road-to-six/blob/main/docs/weekly-football-updates.md`; use the connected GitHub source reader if necessary. No local checkout is required.
 2. Call the connected `football_update_status` tool, then `refresh_football` once. These use the owner's authorized OAuth connection. Never substitute an anonymous request or invent identity headers.
 3. Read status again. Compare the resulting data version, successful-update time, record, final count/scores, remaining count, next matchup, and official verification time. Read the public `/api/football` endpoint and page when supported and confirm they show that version and evidence. A stored update is incomplete until readback succeeds.
-4. Notify Eric only in the private task conversation for a failure, unresolved conflict, or material football change. State exactly what changed and the verified timestamp. A timestamp-only successful recheck is silent. Do not repeatedly notify the same unchanged failure.
+4. Notify Eric privately for a new or persistent failure, including any source conflict. Keep routine successful checks silent. Never pause or disable the task because a source lags. Preserve the last good evidence and let the next daily run retry.
 5. Keep the existing monthly health check unchanged. Do not create additional schedules, new credentials, or unrelated changes during routine runs.
 
 ## Schedule and activation
 
-Approved cadence: Wednesday at 08:00 `America/Chicago`, with daylight-saving adjustment. Proposed first occurrence is October 7, 2026 at 8 a.m. CDT. If setup is not complete by that occurrence, use the next future Wednesday and report the actual saved start. The schedule continues weekly until changed; it does not imply daily or live updates. Weekend results can remain visibly pending until Wednesday.
+The existing Site-linked task checks daily at 08:00 `America/Chicago` from December 16, 2026 through January 15, 2027, including a correction window after Week 18. Keep the public site accessible afterward. This does not extend the regular-season model to the playoffs. A delayed feed can still postpone a final.
 
-Before creating exactly one Site-linked task, verify the Active Agent Memory Claim, owner connection, anonymous-write rejection, real owner read/write/readback, and a controlled free-source update. Re-read the linked automation list to avoid duplicates, copy the fresh native schedule request ID, and reuse that ID on retries. Verify the saved timezone, enabled state, linkage, and next scheduled occurrence. Schedule creation is not evidence that a scheduled run executed.
+Reuse the existing owner connection and linked task. Verify the timezone, enabled state, linkage and next scheduled occurrence independently of a successful hosted refresh. A saved schedule alone is not evidence of execution.
 
 ## Validation and fallback
+
+### December 15 regular-season closeout
+
+When the only remaining kickoff is officially TBD for Week 18, save the 16 verified results but offer no forecast for that game. A started game without a verified final still blocks publication. During one pending result a later confirmed matchup may be explored locally with recent verified ratings only. Exclude live and saved market data and AI from this preview. After 17 verified finals keep results and historical replay available.
+
+### December 15 game-week roster repair
+
+The [December 7 official gamebook](https://static.www.nfl.com/image/upload/v1796730531/gamecenter/ac207eae-4feb-11f1-abca-2c54536568a9.pdf) lists Jake Ferguson as inactive for Week 13. The [Cowboys schedule](https://www.dallascowboys.com/schedule/) shows a Week 14 bye. An inactive row in the latest eligible Dallas roster is not a missing row or a forecast of Week 15 availability.
+
+For a context-only card, `INA` retains current-season totals with the Dallas roster week on the label. `RES` remains non-active. Neither status enters the active usage pool. The four named scenario players still require `ACT`. Missing, ambiguous or unsupported entries still stop publication; the owner error identifies the affected featured names. The writer, source list, hourly cooldown, scheduled cadence and last-good protections are unchanged. Verify the published data version separately from code deployment.
+
+### December 14 verification and replay
+
+The schedule verifier accepts both FINAL and FINAL/OT, including split markup. It still rejects unknown labels, missing feed results, conflicting scores, incorrect outcomes and record mismatches. The parser keeps only needed fields, checks widths including discarded fields, and verifies the schedule during a single build. The latest started roster week is required per team at that team's kickoff. A confirmed reserve may appear only as a non-active context card. Missing records and inactive named scenario inputs still block publication.
+
+On first render use the request clock, not the old review time. A historical replay is always available at /#replay. Only three Dallas home games are sent from the dated 544-game backtest. Their historical market quote times are unknown. The replay is independent of the live forecast, odds service and AI. The football reader checks a version tag that includes refresh failures and freshness even when football results are unchanged. These changes do not activate scheduling or certify a hosted refresh.
 
 ### October 29 roster coverage repair
 

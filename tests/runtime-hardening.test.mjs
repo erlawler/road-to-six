@@ -555,7 +555,7 @@ test("returns a validated AI reliability receipt and privacy-safe ledger row", a
       return originalFetch(input, init);
     }
     aiCalls += 1;
-    assert.equal(init.redirect, "error");
+    assert.equal(init.redirect, "manual");
     assert.ok(init.signal instanceof AbortSignal);
     const requestBody = JSON.parse(init.body);
     return aiCalls === 1
@@ -596,7 +596,7 @@ test("returns a validated AI reliability receipt and privacy-safe ledger row", a
     assert.equal(payload.explanation.mode, "ai");
     assert.equal(
       payload.explanation.summary,
-      `The governed forecast assigns Dallas a ${Math.round(payload.forecast.probability * 100)}% win probability against ${testGame.opponentName}.`,
+      `The governed forecast assigns Dallas a ${(payload.forecast.probability * 100).toFixed(1)}% win probability against ${testGame.opponentName}.`,
     );
     assert.equal(
       payload.explanation.disclaimer,
@@ -625,6 +625,7 @@ test("returns a validated AI reliability receipt and privacy-safe ledger row", a
     );
     assert.equal(payload.reliability.mode, "ai");
     assert.equal(payload.reliability.validationStatus, "passed");
+    assert.equal(payload.accounting, "usage");
     assert.equal(payload.reliability.fallbackReasonCode, null);
     assert.equal(payload.reliability.inputTokens, 300);
     assert.equal(payload.reliability.outputTokens, 60);
@@ -747,7 +748,7 @@ test("replaces provider-authored betting language with canonical server copy", a
         assert.equal(payload.explanation.mode, "ai");
         assert.equal(
           payload.explanation.summary,
-          `The governed forecast assigns Dallas a ${Math.round(payload.forecast.probability * 100)}% win probability against ${testGame.opponentName}.`,
+          `The governed forecast assigns Dallas a ${(payload.forecast.probability * 100).toFixed(1)}% win probability against ${testGame.opponentName}.`,
         );
         assert.equal(payload.explanation.summary.includes(providerSummary), false);
         assert.equal(JSON.stringify(payload.explanation).includes(providerSummary), false);
@@ -820,6 +821,7 @@ test("retains the full reservation when provider usage is missing or invalid", a
         assert.equal(response.status, 200);
         assert.equal(payload.explanation.mode, "ai");
         assert.equal(payload.reliability.validationStatus, "passed");
+        assert.equal(payload.accounting, "reserve");
         assert.equal(payload.reliability.inputTokens, scenario.expectedInputTokens);
         assert.equal(payload.reliability.outputTokens, scenario.expectedOutputTokens);
         assert.equal(payload.reliability.estimatedCostUsd, 0.025);
@@ -980,6 +982,7 @@ test("uses a typed fallback without a provider call for an unsupported model", a
     assert.equal(response.status, 200);
     assert.equal(payload.explanation.mode, "deterministic");
     assert.equal(payload.reliability.model, "gpt-5.6-luna-preview");
+    assert.equal(payload.accounting, "none");
     assert.equal(payload.reliability.fallbackReasonCode, "unsupported_model");
     assert.equal(aiCalls, 0);
     assert.equal(
@@ -1381,4 +1384,20 @@ test("forecast rejects cross-site writes and misleading JSON media types before 
     assert.equal(response.status, 415);
   }
   assert.equal(touched, false);
+});
+
+test("the AI adapter refuses credential redirects and marks retained budget as a reserve", async (t) => {
+  const d1 = createD1();
+  const worker = await loadWorker("ai-no-redirect");
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([String(url), init.redirect]);
+    return new Response(null, { status: 307, headers: { Location: "https://other.example/" } });
+  });
+  const response = await worker.fetch(forecastRequest(), { ...env, DB: d1.db, OPENAI_API_KEY: "test-only" }, ctx);
+  const result = await response.json();
+  assert.deepEqual(requests, [["https://api.openai.com/v1/responses", "manual"]]);
+  assert.equal(result.reliability.fallbackReasonCode, "provider_http_error");
+  assert.equal(result.accounting, "reserve");
+  assert.equal(result.explanation.mode, "deterministic");
 });

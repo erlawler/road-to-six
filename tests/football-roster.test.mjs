@@ -52,6 +52,14 @@ test("the started week advances at actual Eastern kickoff, not UTC date midnight
   assert.equal(latestStartedRosterWeek(schedule, 2026, "2026-10-30", "2026-10-30T00:15:00Z"), 8);
 });
 
+test("a Monday team needs its new roster at its own kickoff, not another team's Thursday kickoff", () => {
+  const schedule = [game(13, "HOU", "DAL", "2026-12-07"), game(14, "NYG", "PHI", "2026-12-10"), game(14, "HOU", "SF", "2026-12-14")];
+  const check = (now) => selectFootballRoster([row(13, "HOU", "h"), row(14, "PHI", "p")], schedule, 2026, 14, ["HOU", "PHI"], now);
+  assert.deepEqual(check("2026-12-15T01:14:59Z").missingTeamWeeks, []);
+  assert.deepEqual(check("2026-12-15T01:15:00Z").missingTeamWeeks, ["HOU"]);
+  assert.throws(() => check("bad"), /invalid/);
+});
+
 test("the kickoff boundary follows the November daylight-saving transition", () => {
   const schedule = [game(8, "DAL", "ARI", "2026-11-01", "13:00")];
   assert.equal(latestStartedRosterWeek(schedule, 2026, "2026-11-01", "2026-11-01T17:59:59Z"), 1);

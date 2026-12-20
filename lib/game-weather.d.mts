@@ -4,7 +4,7 @@ export type WeatherPeriod = {
   windSpeed: string; windDirection: string; precipitationProbability: number | null; shortForecast: string;
 };
 export type WeatherVenue = {
-  id: string; name: string; latitude: number; longitude: number; roofType: string; roofStatus: "unknown" | "open" | "closed";
+  id: string; name: string; latitude: number; longitude: number; roofType: string; roofStatus: "unknown" | "open" | "closed" | "fixed";
   timeZone: string; coordinateSourceUrl: string; coordinateLicense: string; roofSourceUrl: string; sourceUrl: string;
 };
 export type GameWeather = {

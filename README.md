@@ -1,21 +1,21 @@
 # Road to Six
 
 [![CI](https://github.com/erlawler/road-to-six/actions/workflows/ci.yml/badge.svg)](https://github.com/erlawler/road-to-six/actions/workflows/ci.yml)
-[![Candidate AI eval: 17 of 17](https://img.shields.io/badge/candidate%20AI%20eval-17%20of%2017%20passed-1f7a4d)](docs/flagship-candidate-2026-09-07.md)
-[![Release: v1.0.0](https://img.shields.io/badge/release-v1.0.0-2774d8)](RELEASE_NOTES.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1d6fd1.svg)](LICENSE)
 
-![Road to Six Market Context Lab social preview](public/og-market-context.png)
+**[Try Road to Six](https://road-to-six-erl.erlrickylre.chatgpt.site) · [90-second guide](docs/flagship-reviewer-guide.md) · [Release evidence](RELEASE_NOTES.md)**
 
-![Animated Road to Six product walkthrough](docs/media/road-to-six-demo.webp)
+I built an unofficial Dallas football lab to test a product decision. When software already calculates the probability, is a model worth paying to explain it?
 
-**Road to Six is a technical product management and frontier AI skills showcase.** It turns Dallas Cowboys football data and betting-market context into an inspectable probability workflow without giving betting advice.
+The instant answer is the default. Optional AI selects approved facts. It cannot change the number. Every scenario shows the forecast basis and changed assumptions, even when a selector omits them. The product provides educational analysis without wagering advice.
 
-**[Open the public Road to Six product](https://road-to-six-erl.erlrickylre.chatgpt.site)**
+| Evidence | What it changed |
+| --- | --- |
+| [544 historical games](docs/model-card.md) | The blended Brier score was 0.2068 versus 0.2205 for football and 0.2059 for the market. Lower is better. I kept the market baseline visible and started a [pregame record](docs/prospective-forecast.md). |
+| [Five simulated personas](docs/showcase-case-study.md) | Both views reached the rubric ceiling. An audit found the weight missing in 57 multi-control combinations. I moved it out of the ranked facts. Human comprehension remains unmeasured. |
+| [Selector comparison](docs/selection-comparison.md) | The same four cases test relevance independently from grounding, cost and latency. The [offline suite](docs/ai-evaluation.md) separately checks invalid outputs and fallback. |
 
-The product demonstrates how I frame an ambiguous problem, choose the right boundary between deterministic software and frontier AI, integrate governed data sources, define measurable quality gates, and move a product from concept to a governed public release.
-
-> **Evidence status, September 7, 2026:** Public production remains Sites version 16 at main commit `57b170f`. This branch contains an undeployed flagship reliability candidate. July release checks and the four-scenario AI scorecard below are historical evidence, not current health assertions. The September audit identified data freshness, explanation clarity, and documentation gaps; candidate verification is recorded separately in the [September candidate release review](docs/flagship-candidate-2026-09-07.md). No human usability testing or observed adoption is claimed.
+July release assets and the [undeployed September candidate](docs/flagship-candidate-2026-09-07.md) are historical evidence. The current release record distinguishes source, deployment and observed runtime behavior.
 
 ## Technical product management and frontier AI showcase
 
@@ -28,7 +28,7 @@ The product demonstrates how I frame an ambiguous problem, choose the right boun
 | Core job | Inspect football and market evidence, change assumptions, and understand a traceable probability and its uncertainty |
 | Product scope | Real roster, schedule, player, game, and current market data; scenario modeling; model audit; runtime AI explanation |
 | Key constraint | $0 sports-data vendor spend and no more than $10 monthly runtime AI spend |
-| Current release | [Public v1.0.0 product](https://road-to-six-erl.erlrickylre.chatgpt.site) and GitHub release with validated live integrations, AI evaluation, cost controls, and production smoke evidence |
+| Release record | [Dated checks and hosting versions](RELEASE_NOTES.md). The July v1.0.0 tag is historical. |
 
 **Ownership:** I owned the product strategy, technical decisions, risk acceptance, and release approval. Codex accelerated implementation, testing, review, and documentation within the boundaries I defined.
 
@@ -78,6 +78,8 @@ Road to Six makes the decision path visible:
 
 ## Historical release evidence
 
+The [original social preview](public/og-market-context.png) and [July walkthrough](docs/media/road-to-six-demo.webp) document the initial design.
+
 The following results describe the July 2026 release and bounded evaluation samples. Dependency posture, data coverage, and production behavior change over time. Use the dated candidate review for subsequent findings; these results do not validate the current candidate. Elo uses prior completed results, but the historical CSV lacks archived quote timestamps. The market comparison is a retrospective historical-price benchmark, not proof of a prospective fixed-lead-time forecast. See the [model card](docs/model-card.md).
 
 | Outcome | Verified evidence |
@@ -122,13 +124,13 @@ The architecture keeps credentials and vendor calls server-side. It also keeps t
 
 ## Frontier AI product judgment
 
-This project is intentionally not an LLM wrapper.
+I limited the model to one decision. Which supplied facts help explain this change?
 
 - **AI integration is inspectable:** The deployed version demonstrates required tool calling and exact evidence reproduction. Its summary and disclaimer are application templates; improved human comprehension has not been established.
 - **AI does not calculate:** The versioned probability function owns the number.
 - **AI is grounded:** The server supplies a bounded scenario, model result, and cited evidence.
 - **AI is evaluated:** The response must preserve probability, model version, source time, required evidence, and uncertainty.
-- **AI is constrained:** Production owns the summary and disclaimer and exposes exact validated evidence fields. A bounded AI selection of what-changed evidence is candidate work and must preserve this trusted factual contract before release.
+- **AI is constrained:** Production owns the summary and disclaimer and exposes exact validated evidence fields. The selector can rank up to three supplied facts, including the required baseline change. Invalid IDs cause a calculated fallback.
 - **AI is observable:** Each run returns a reliability receipt with version, latency, token, cost, source, validation, and fallback evidence.
 - **AI can fail safely:** A deterministic explanation preserves the core user job when quota, timeout, budget, or validation blocks AI.
 - **AI cost is governed:** A D1 ledger reserves and reconciles estimated use, stops application calls at $9.50, and preserves a margin under the $10 project limit.
@@ -170,7 +172,7 @@ Anthropic is not integrated in v1.0.0. Supporting it would require a separate ad
 | [Static repository flow](docs/figma-flow.md) | Reviewable Mermaid representation when external Figma access is unavailable |
 | [Repository launch checklist](docs/repository-launch-checklist.md) | GitHub presentation, security, media, research, release, hosting, and rollback gates |
 | [Dependabot review](docs/dependabot-review-2026-07-30.md) | Seven dependency proposals, compatibility risk, security settings, and merge recommendations |
-| [v1.0.0 release notes](RELEASE_NOTES.md) | User-facing capabilities, improvements, evidence, and limitations |
+| [Release record and v1.0.0 archive](RELEASE_NOTES.md) | User-facing capabilities, improvements, evidence, and limitations |
 | [Changelog](CHANGELOG.md) | Versioned product and repository changes |
 
 ## Run locally
