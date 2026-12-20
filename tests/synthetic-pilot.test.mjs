@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { createElement } from "react";
+// Resolve the CommonJS JSX runtime before installing the TSX-only hook.
+// Node 22 otherwise passes a null CommonJS source through the Worker loader.
+import "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { calculateForecast, DEFAULT_CONTROLS, formatProbability, deterministicExplanation } from "../lib/forecast.mjs";
