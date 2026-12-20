@@ -2,7 +2,7 @@
 
 ## December 20, 2026 | Scenario explorer and AI evaluation
 
-[Open the lab](https://road-to-six-erl.erlrickylre.chatgpt.site/) · [90-second guide](docs/flagship-reviewer-guide.md) · [Release PR and verification record](https://github.com/erlawler/road-to-six/pull/41)
+[Open the lab](https://road-to-six-erl.erlrickylre.chatgpt.site/) · [90-second guide](docs/flagship-reviewer-guide.md) · [Evaluation release](https://github.com/erlawler/road-to-six/pull/41) · [Link and storage verification](https://github.com/erlawler/road-to-six/pull/42)
 
 **Product decision.** Keep the instant explanation as the default. Both live models passed the forecast contract but fell one fact short of the free rule on a small, predeclared relevance key. The local explanation now shows the largest offsetting changes. Human comprehension remains unmeasured.
 
@@ -35,7 +35,10 @@ GitHub and Sites use separate commit histories. The release check compares track
 | Reconciled snapshot | [64ca2da](https://github.com/erlawler/road-to-six/commit/64ca2da39365ed77969cdf4fc1c2493d355fc9ef) | v34, `76bb4cc4` | December 19 source save only. Identical tree `e0859c65`. |
 | Qualification | [#39](https://github.com/erlawler/road-to-six/pull/39), `846ecf2` | v35, `b79b9b41` | Tree `49062cfd`. Deployment succeeded at 21:18 UTC. First comparison request stopped before provider use. |
 | Empty-body handling | [#40](https://github.com/erlawler/road-to-six/pull/40), `642e76c` | v36, `adf60db3` | Tree `640bcc99`. Deployment succeeded at 21:25 UTC. Eight fixed trials reconciled. Temporary secret removed from configuration. |
-| Scenario explorer, final report and retirement of the one-time route | [Release evidence in #41](https://github.com/erlawler/road-to-six/pull/41) | See the linked deployment record | The record binds the tested head, merge, matching tree, published version and live readback after each completes. |
+| Scenario explorer, final report and retirement of the one-time route | [#41](https://github.com/erlawler/road-to-six/pull/41), `b576e9b` | v37, `38973b19` | Tree `fd7fd5da`. Deployment succeeded at 21:48 UTC. All 307 tests passed. The public home and dashboard returned 200, the retired handler 404. |
+| Direct evidence links and pregame storage | [Verification in #42](https://github.com/erlawler/road-to-six/pull/42) | See the linked deployment record | The new empty table is provisioned with the app, preserving any existing observations. Incoming links realign once when evidence loads unless the reader interacts. |
+
+The six v37 readbacks at 21:48 UTC returned the expected pending-final state. No residual game object remained in any of the five blocked responses. The dashboard kept the frozen pregame observation separate from newly captured games. Mobile review identified a layout shift while runtime evidence loaded. The follow-up above covers that finding and the previously uninitialized observation store.
 
 The model stays `elo-market-v1.2.0`. Prompt and contract are 1.1.0, evaluator 1.1.1. The application cutoff stays at $9.50 against the $10 monthly budget. Owner-only updater and budget controls remain separate. No additional access, telemetry or schedule is needed.
 

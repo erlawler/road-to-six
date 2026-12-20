@@ -4,6 +4,12 @@ All notable changes to Road to Six are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## December 20, 2026 | Release verification
+
+- Confirmed the agent fix in six additional production reads after kickoff. All five blocked results returned without stale game objects.
+- Corrected links that could land above the selected evidence as the dashboard loaded. A reader’s keyboard, pointer or scroll input cancels the automatic adjustment.
+- Added an idempotent pregame table definition so an empty history is distinct from a read failure. Isolated malformed rows and clarified the matchup warning.
+
 ## December 20, 2026 | Scenario explorer and AI evaluation
 
 - Added a local question flow for six participation controls, follow-up explanations, reset and a comparison without market data. Supplied a frozen practice matchup for any point in the season.
