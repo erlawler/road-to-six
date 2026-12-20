@@ -1,6 +1,6 @@
 # A forecast before the result
 
-The first [pregame record](../app/data/pregame-first.json) was calculated at 20:47:17 UTC on December 20, 2026, before the scheduled 21:25 UTC kickoff. It uses the Dallas at Los Angeles baseline from the public football snapshot, with every participation control at 100%. No result was available in that snapshot. The source review time is distinct from the capture time.
+The first [pregame record](../app/data/pregame-first.json) was calculated at 20:47:17 UTC on December 20, 2026, before the scheduled 21:25 UTC kickoff. It uses the Dallas at Los Angeles baseline from the public football snapshot, with every participation control at 100%. No result was available in that snapshot. The source review time is distinct from the capture time. [Capture commit](https://github.com/erlawler/road-to-six/commit/08b31eb2aa45ef3116d042888465eddf36fef5d7) · [Football state](https://road-to-six-erl.erlrickylre.chatgpt.site/api/football).
 
 ## Protocol
 

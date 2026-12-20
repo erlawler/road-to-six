@@ -926,3 +926,10 @@ summary { cursor: pointer; font-weight: 750; line-height: 1.5; padding: 12px 0; 
   .production-coverage > span { padding: 14px 12px; }
 }
 @media (max-width: 359px) { .brand small { display: none; } .site-header { gap: 8px; } }
+
+.evidence-scroll { max-width:100%; overflow-x:auto; padding:4px; margin:12px 0; }
+.evidence-scroll table { width:100%; min-width:540px; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
+.evidence-scroll th, .evidence-scroll td { white-space:nowrap; text-align:left; padding:12px 9px; border-bottom:1px solid var(--silver-300); }
+.evidence-scroll caption { text-align:left; color:var(--navy-900); font-weight:700; margin:6px 0; }
+.runtime-evidence code { overflow-wrap:anywhere; }
+.runtime-evidence a { color:var(--navy-900); text-decoration:underline; text-underline-offset:3px; }

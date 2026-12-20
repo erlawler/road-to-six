@@ -2,13 +2,61 @@
 
 import { useState } from "react";
 import type { GameWeather } from "@/lib/game-weather.mjs";
+import type { Prospective } from "@/lib/prospective.mjs";
+import { formatProbability } from "@/lib/forecast.mjs";
 import type { SourceHealth } from "@/lib/source-health.mjs";
 import { evidenceTime, numberLabel } from "./showcase-format";
 import reliabilityReport from "./data/reliability-report.json";
 
 export type SourceHealthView = SourceHealth & {
+  prospective?: Prospective;
+  daily?: { day:string; attempts:number; validated:number; fallbacks:number; medianMs:number; p95Ms:number|null }[] | null;
   runtime?: { from: string; through: string; attempts: number; validated: number; fallbacks: number; meanMs: number | null } | null;
 };
+
+function PregameScoreboard({ report }: { report?:Prospective }) {
+  return <article className="runtime-evidence" id="forward-record" aria-labelledby="forward-title">
+    <p className="eyebrow">Prospective evaluation</p>
+    <h3 id="forward-title">Forecasts captured before kickoff</h3>
+    {!report ? <p>Waiting for a verified read. No results inferred.</p> : <>
+      <p>Each baseline is frozen before play. Only a matching, verified final can be scored. The 544 historical games are separate.</p>
+      <dl className="usage-facts">
+        <div><dt>Paired finals</dt><dd>{report.paired} / {report.games.length}</dd></div>
+        {(["football","market","blend"] as const).map(key => <div key={key}><dt>{key === "football" ? "Football" : key === "market" ? "Market" : "Blend"} Brier</dt><dd>{report[key] === null ? "Pending" : numberLabel(report[key],4)}</dd></div>)}
+      </dl>
+      <p>Lower Brier is better. The three scores use the same games with paired prices. A tie counts as half a win. A small sample cannot establish an advantage.</p>
+      {!report.available && <p role="status">Showing the published receipt only. Additional stored observations are unavailable or the first eligible refresh has not run.</p>}
+      {report.invalid > 0 && <p role="status">Excluded {report.invalid} invalid or duplicate observations.</p>}
+      {report.games.map(game => <details className="showcase-trace" key={game.kickoffAt + game.opponent}>
+        <summary>Week {game.week} · {game.opponent} · Dallas {formatProbability(game.blend)} · {game.outcome === null ? "Unscored" : game.outcome === 1 ? "Win" : game.outcome === 0 ? "Loss" : "Tie"}</summary>
+        <p>Frozen {evidenceTime(game.capturedAt)}. Kickoff {evidenceTime(game.kickoffAt)}.</p>
+        <p>Football {formatProbability(game.football)} · Market {formatProbability(game.market)} · Blend {formatProbability(game.blend)}</p>
+        <p><code>{game.dataVersion}</code> · {game.model}</p>
+      </details>)}
+      <p><a href="https://github.com/erlawler/road-to-six/blob/main/docs/prospective-forecast.md">Inspect the frozen inputs and scoring rules</a></p>
+    </>}
+  </article>;
+}
+
+function TrendTable({ health }: { health: SourceHealthView }) {
+  const days = health.daily;
+  if (!days || days.reduce((sum, row) => sum + row.attempts, 0) !== health.runtime?.attempts) return <p>Daily breakdown unavailable. No trend inferred.</p>;
+  if (!days.length) return null;
+  return <details className="showcase-trace">
+    <summary>Daily validation, fallback and latency</summary>
+    <p>Days with recorded requests in UTC. The first and last dates may be partial. p95 requires at least 30 attempts in a day. Validation checks the output contract, not forecast accuracy.</p>
+    <div className="evidence-scroll" role="region" tabIndex={0} aria-label="Daily AI results">
+      <table><caption>Last seven days of explanation requests</caption>
+        <thead><tr>{["Date","Attempts","Passed","Fallbacks","Median","p95"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+        <tbody>{days.map(day => <tr key={day.day}>
+          <th scope="row">{day.day}</th><td>{day.attempts}</td><td>{day.validated} ({Math.round(100*day.validated/day.attempts)}%)</td><td>{day.fallbacks}</td>
+          <td>{day.medianMs} ms</td><td>{day.p95Ms === null ? "Small sample" : day.p95Ms + " ms"}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <p>Each paid explanation has its own cost estimate or reserve. Aggregate spending stays in the operator report. Qualification trials are measured separately.</p>
+  </details>;
+}
 
 function SimulatedChecks() {
   const [testFilter, setTestFilter] = useState("All checks");
@@ -43,12 +91,14 @@ export function ReliabilityTower({ health, loading, error, onRefresh }: { health
           <div><dt>Mean request time</dt><dd>{health.runtime.meanMs === null ? "No sample" : health.runtime.meanMs + " ms"}</dd></div>
         </dl>
         <p>{health.runtime.attempts === 0 ? "No attempts recorded in this window. " : !health.runtime.validated ? "No AI explanation passed validation in this window. " : ""}Timing includes fallbacks. Local calculations and requests blocked before budget approval are excluded. This is not an uptime measure.</p>
+        <TrendTable health={health} />
       </> : <p role="status">{loading ? "Checking recorded requests." : "No verified request counts available. Local calculations are separate from AI runs."}</p>}
     </div>
     {health ? <>
       <div className="production-coverage"><span><strong>{health.coverage.games}</strong> schedule games</span><span><strong>{health.coverage.featuredPlayers}</strong> featured players</span><span><strong>{health.coverage.opponentTeams}</strong> opponent teams</span><span><strong>{health.coverage.usageTeams}</strong> teams with recent usage</span></div>
       <details className="showcase-trace"><summary>Expand the production tool and evidence trace</summary><p>Snapshot <code>{health.dataVersion}</code>. Read-only tools expose bounded, deterministic evidence; the tool interface itself is not AI inference.</p><ol>{health.trace.map((step, index) => <li key={`${step.step}-${index}`}><div><strong>{step.step}</strong><span className="trace-status">{step.status}</span></div><p>{step.detail}</p><small>Checked: {evidenceTime(step.checkedAt)}</small>{step.sourceUrl ? <a href={step.sourceUrl} target="_blank" rel="noreferrer">Inspect source</a> : null}</li>)}</ol>{health.coverage.missing.length ? <p><strong>Missing coverage:</strong> {health.coverage.missing.join("; ")}</p> : null}<ul>{health.limitations.map((limit) => <li key={limit}>{limit}</li>)}</ul></details>
     </> : <p className="fantasy-provenance">Production metrics are withheld until the same-version source-health response is available. The test results below remain independently inspectable.</p>}
+    <PregameScoreboard report={health?.prospective} />
     <SimulatedChecks />
   </section>;
 }

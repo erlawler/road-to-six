@@ -1,6 +1,6 @@
 # Model card: elo-market-v1.2.0
 
-**Status:** Local release candidate. This model version has not been deployed by the flagship improvement work. **Owner:** Eric Lawler. **Purpose:** educational, inspectable scenario analysis for an unofficial fan showcase.
+The [December pregame observation](prospective-forecast.md) uses `elo-market-v1.2.0`. See the [release record](../RELEASE_NOTES.md) for deployment evidence. **Owner:** Eric Lawler. **Purpose:** educational, inspectable scenario analysis for an unofficial fan showcase.
 
 ## What the model calculates
 

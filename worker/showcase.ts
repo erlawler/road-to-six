@@ -1,3 +1,4 @@
+import { aiTrends } from "./ai-trends";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState, type FootballState } from "../lib/football-store.mjs";
 import { getCurrentMatchup, getSourceHealth } from "../lib/source-health.mjs";
@@ -38,14 +39,15 @@ export async function readShowcase(env: Env, state?: FootballState) {
     ...comparison, status: "unavailable" as const, teams: [], leaders: [],
     reasons: [matchup.reason ?? "Current matchup verification is unavailable."],
   };
-  const [weather, runtime, prospective] = await Promise.all([
+  const [weather, runtime, prospective, daily] = await Promise.all([
     readGameWeather(env, football.snapshot, { verified: matchup.status === "verified" }),
     readRuntimeSummary(env, now),
     readProspective(env, football, now),
+    aiTrends(env.DB, now),
   ]);
   return { schemaVersion: "showcase-v1", dataVersion: football.snapshot.dataVersion,
     observedAt: new Date(now).toISOString(), matchup, usage,
-    health: { ...getSourceHealth(football, now), runtime, prospective }, weather };
+    health: { ...getSourceHealth(football, now), runtime, prospective, daily }, weather };
 }
 
 export async function readEvidenceTool(name: string, args: Record<string, unknown>, env: Env) {

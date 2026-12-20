@@ -4,7 +4,14 @@ All notable changes to Road to Six are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## December 20, 2026 | Qualification
+
+- Reconciled the saved December product with GitHub, including coverage, roster and dependency corrections.
+- Added a pregame baseline register with verified-final scoring. Results remain separate from the historical holdout.
+- Added daily latency, validation and fallback reporting and a protected cost breakdown.
+- Froze a four-case, three-path selection benchmark and isolated its receipts from visitor traffic.
+
+## Earlier untagged changes
 
 ### Added
 

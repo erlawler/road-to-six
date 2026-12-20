@@ -1,5 +1,7 @@
 # Skills Showcase Case Study: Road to Six
 
+See the [December release record](../RELEASE_NOTES.md) for later changes and the [evidence selection comparison](selection-comparison.md) for the evaluation protocol.
+
 ## Executive summary
 
 Road to Six is an unofficial Dallas Cowboys forecasting and market-context lab that demonstrates end-to-end technical product management and frontier AI product judgment. Market bias remains an unvalidated hypothesis because the approved scope excludes bettor-split data.
@@ -10,7 +12,7 @@ I designed the product around one question:
 
 I owned the product strategy, prioritization, data and AI boundaries, acceptance criteria, release governance, and go-live decision. I used Codex as an implementation and review partner. That operating model let me move quickly while preserving explicit human ownership of requirements, risk decisions, and publication approval.
 
-The result is a public v1.0.0 product and GitHub release with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. As of September 7, 2026, production remains Sites version 16 at main commit `57b170f`; the flagship reliability work in this branch is an undeployed candidate. See the [candidate review](flagship-candidate-2026-09-07.md) for current validation and the [90-second guide](flagship-reviewer-guide.md) for a compact demonstration.
+The original v1.0.0 release established a public product with real football data, current odds integration, a transparent probability baseline, a structured Runtime AI pathway, deterministic fallback, quality gates, and production smoke evidence. The July launch sequence validated Sites versions 13 and 14. As of September 7, 2026, production remains Sites version 16 at main commit `57b170f`; the flagship reliability work in this branch is an undeployed candidate. See the [candidate review](flagship-candidate-2026-09-07.md) for current validation and the [90-second guide](flagship-reviewer-guide.md) for a compact demonstration.
 
 ## Synthetic research case study: why I kept the instant explanation
 
