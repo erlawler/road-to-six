@@ -316,7 +316,11 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
   const mix = forecastMix(displayedForecast.marketImplied);
   const comparisonEvidence = buildComparisonEvidence({ forecast: displayedForecast, controls, opponentStarName: opponentLeader?.name });
   const hasAI = displayedExplanation.mode === "ai";
-  const plan = contextPlan(comparisonEvidence, hasAI ? displayedExplanation.comparisonEvidenceIds ?? [] : null);
+  const plan = contextPlan(comparisonEvidence, hasAI ? displayedExplanation.comparisonEvidenceIds ?? [] : null, {
+    game: { ...effectiveGame, venue: effectiveGame.venue as "home" | "away" | "neutral",
+      marketImpliedProbability: displayedForecast.marketImplied, cowboysMoneyline: null, opponentMoneyline: null },
+    ratings: snapshot.ratings, controls, forecast: displayedForecast,
+  });
   const comparisonCards = selectComparisonEvidence(plan.shown, comparisonEvidence);
   const defaultCards = selectComparisonEvidence(plan.baseline, comparisonEvidence);
   const skipSelection = !plan.canRank || hasAI;
@@ -754,6 +758,8 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
               <ForecastBasis marketImplied={displayedForecast.marketImplied} controls={controls} opponentStarName={opponentLeader?.name} />
               <div className="six-diff">
                 <p role="status">{preview ? "Football-only preview. No AI request." : plan.message}</p>
+                {plan.basis === "effect" && <p>The instant view shows the two largest changes in probability when each assumption is tested on its own.</p>}
+                {plan.basis === "limit" && <p>A calculation reached the 5% or 95% limit. The instant view keeps the original control order because individual effects can be misleading here.</p>}
                 {hasAI && <p>Only the choice of facts can change. Code calculates the probability.</p>}
                 <ul>{comparisonCards.map(item => <li key={item.id}>{item.text}</li>)}</ul>
                 {hasAI && (plan.result === "different" || plan.result === "reordered") && (
@@ -1031,7 +1037,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
               On December 16, 2026, I compared a validated AI response with the default Dallas vs. Rams view.
               Both showed 33.8% and the same three facts in the same order. The AI request took 7.953 seconds and cost an estimated $0.000863.
               The forecast now skips the request when every fact already fits. The December 20 comparison then tested four larger evidence sets.
-              The instant rules matched six of eight target facts, versus five for each model.{" "}
+              The original rule found six of eight target facts. Ranking the two largest individual effects raised that to eight in a replay.{" "}
               <a className="six-study-link" href="#selection-results">Replay the comparison.</a>{" "}
               <a className="six-study-link" href="#synthetic-research">Compare the separate synthetic pilot.</a>
             </p>

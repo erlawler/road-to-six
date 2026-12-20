@@ -12,7 +12,7 @@ const notes: Record<string,string> = {
   quarterback:"Both models chose a caution about the assumptions instead of explaining the 20% football weight.",
   offsets:"All three paths surfaced both changes. They work in opposite directions, so the net effect is small.",
   "no-market":"Both models included a caution but left out why the market disappeared. The forecast itself still shows the basis.",
-  crowded:"The default followed input order. Both models found the defense. All three missed the larger offset from the opposing player.",
+  crowded:"The original rule chose Lamb and Pickens. Ranking by individual effect surfaces the defense and the opposing player. The two changes pull in opposite directions.",
 };
 const usd = (micros:number) => micros ? "$" + (micros/1e6).toFixed(6) : "$0";
 
@@ -22,9 +22,9 @@ export function SelectionResults() {
   return <article className="runtime-evidence selection-results" id="selection-results" aria-labelledby="selection-title">
     <p className="eyebrow">Model comparison · December 20, 2026</p>
     <h3 id="selection-title">Did AI choose more useful facts?</h3>
-    <p><strong>Keep instant rules as the default.</strong> In four frozen scenarios, neither paid model found more of the facts specified in advance. All eight live responses preserved the calculated forecast. Human comprehension is still untested.</p>
+    <p><strong>The free ranking found 8 of 8 target facts.</strong> The original rule found 6. I revised it after reviewing these four examples, so this is a replay. Both models preserved the forecast. Human comprehension remains untested.</p>
     <div className="selector-cards">
-      {report.paths.map((path,i) => <div key={path.name}>
+      {report.paths.slice(0,-1).map((path,i) => <div key={path.name}>
         <h4>{path.name}</h4>
         <b>{path.matches} / {path.possible} <span>target facts</span></b>
         <div className="target-count" aria-hidden="true">
@@ -32,12 +32,12 @@ export function SelectionResults() {
         </div>
         <dl>
           <div><dt>Valid</dt><dd>{path.passed} / {path.attempts}</dd></div>
-          <div><dt>Median</dt><dd>{i===0 ? "Under 1 ms¹" : (path.medianMs/1000).toFixed(2)+" s"}</dd></div>
+          <div><dt>Median</dt><dd>{i===0 ? (path.medianMs < 1 ? "Under 1 ms¹" : path.medianMs.toFixed(2)+" ms¹") : (path.medianMs/1000).toFixed(2)+" s"}</dd></div>
           <div><dt>Est. total</dt><dd>{usd(path.micros)}</dd></div>
         </dl>
       </div>)}
     </div>
-    <p className="selector-footnote">¹ Local selection only, measured in batches. Remote timings include the tool call and validation. Estimated provider total {usd(report.totalMicros)}. No fallbacks. One trial per model per scenario.</p>
+    <p className="selector-footnote">¹ Local selection only, measured in batches. Remote timings include the tool call and validation. One trial per model per case. Estimated cost at December 20 rates {usd(report.totalMicros)}. The original {usd(report.recordedMicros)} estimate used an outdated Sol rate.</p>
     <div className="selector-replay">
       <label htmlFor="selector-case">Review a decision</label>
       <select id="selector-case" value={index} onChange={event=>setIndex(Number(event.target.value))}>

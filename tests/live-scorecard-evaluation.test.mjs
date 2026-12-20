@@ -29,6 +29,21 @@ test("scorecard accepts a known local scenario with complete receipt evidence", 
   assert.equal(scoreRuntimeResponse({ data, scenario, snapshot, expectedModel }).passed, true);
 });
 
+test("the baseline scorecard requires an exact local explanation and zero usage", () => {
+  const baseline = { ...scenario, controls:{ ...scenario.controls, quarterback:100 } };
+  const forecast = calculateForecast({ game:{ ...game, opponentStarName:snapshot.opponents[game.opponent].leaders[0].name },
+    ratings:snapshot.ratings, controls:baseline.controls });
+  const local = { ...data, forecast, explanation:deterministicExplanation({forecast,game}), accounting:"none",
+    reliability:{...data.reliability, mode:"deterministic", validationStatus:"not_run", inputTokens:0, outputTokens:0, estimatedCostUsd:0} };
+  const check = () => scoreRuntimeResponse({ data:local, scenario:baseline, snapshot, expectedModel }).passed;
+  assert.ok(check());
+  local.reliability.estimatedCostUsd = 0.000001;
+  assert.equal(check(),false);
+  local.reliability.estimatedCostUsd = 0;
+  local.explanation.summary = "Invented";
+  assert.equal(check(),false);
+});
+
 test("self-consistent but wrong forecast cannot serve as its own expected answer", () => {
   const changed = structuredClone(data);
   changed.forecast.probability += 0.1;

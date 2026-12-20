@@ -347,7 +347,7 @@ test("forecast API fails closed without the shared rate-limit ledger", async () 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         gameId: upcomingGame.id,
-        controls: { quarterback: 100, lamb: 100, pickens: 100, williams: 100, defense: 100, opponentStar: 100 },
+        controls: { quarterback: 50, lamb: 100, pickens: 100, williams: 100, defense: 100, opponentStar: 100 },
         market: { cowboysMoneyline: -10_000, opponentMoneyline: 10_000 },
       }),
     }),

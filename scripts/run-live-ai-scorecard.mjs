@@ -182,7 +182,7 @@ async function main() {
     schemaVersion: "1.1.0",
     generatedAt: new Date().toISOString(),
     scenarioCount: scenarios.length,
-    expectedRuntimeMode: "ai",
+    expectedRuntimeMode: "instant when all facts fit, otherwise ai",
     expectedModel,
     sourceSnapshotVersion: snapshot.dataVersion,
     validationBasis: "Forecast independently recomputed from the local snapshot, controls and returned market inputs; receipt fields checked explicitly",

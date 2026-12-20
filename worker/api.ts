@@ -1,10 +1,11 @@
+import { selectionCases, selectionInput } from "../evals/selection-benchmark.mjs";
+import originalTrials from "../evals/live/2026-12-20-selection.json";
 import { aiTrends } from "./ai-trends";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState } from "../lib/football-store.mjs";
 import { footballSnapshotFreshness } from "../lib/source-freshness.mjs";
 import { gameProgress, cowboysSeasonState } from "../lib/season-state.mjs";
 import {
-  AI_BUDGET_SCHEMA_SQL,
   AI_RUN_LEDGER_INDEX_SCHEMA_SQL,
   AI_RUN_LEDGER_SCHEMA_SQL,
   ODDS_CACHE_SCHEMA_SQL,
@@ -27,18 +28,22 @@ import {
 } from "../lib/odds-market.mjs";
 import {
   estimateTokenCostMicros,
+  RATE_VERSION,
   requestReservationMicros,
 } from "../lib/ai-budget.mjs";
 import { assertAIOutput } from "../lib/ai-evaluation.mjs";
-import { buildComparisonEvidence, selectComparisonEvidence } from "../lib/scenario-comparison.mjs";
+import { buildComparisonEvidence, hasSelectionChoice, selectComparisonEvidence } from "../lib/scenario-comparison.mjs";
 import {
   AI_CONTRACT_VERSION,
+  SELECTION_CONTRACT_VERSION,
+  SELECTION_PROMPT_VERSION,
   AI_EVAL_VERSION,
   AI_PROMPT_VERSION,
   buildGroundedForecastExplanationRequest,
   buildInitialForecastExplanationRequest,
   isApprovedOpenAIModel,
   type AIFallbackReasonCode,
+  type ForecastExplanationGame,
   type AIReliabilityMode,
   type AIReliabilityReceipt,
   type AIValidationStatus,
@@ -51,11 +56,14 @@ type RuntimeEnv = {
   OPENAI_MODEL?: string;
   AI_MONTHLY_BUDGET_USD?: string;
   BUDGET_STATUS_TOKEN?: string;
+  LUNA_COMPARISON_TOKEN?: string;
 };
 
 type AIBudgetStatusRow = {
   month: string;
   estimated_spend_micros: number;
+  usage_micros: number;
+  rate_adjustment_micros: number;
   request_count: number;
   input_tokens: number;
   output_tokens: number;
@@ -88,6 +96,8 @@ type RateLimitResult =
 type RuntimeUsage = {
   inputTokens: number;
   cachedInputTokens: number;
+  cacheWriteTokens: number;
+  longCacheWriteTokens: number;
   outputTokens: number;
   usageUncertain: boolean;
 };
@@ -230,10 +240,6 @@ function budgetLimitMicros(env: RuntimeEnv) {
     ? Math.min(MAX_APPLICATION_BUDGET_USD, Math.max(0, configured))
     : MAX_APPLICATION_BUDGET_USD;
   return Math.round(bounded * 1_000_000);
-}
-
-async function ensureBudgetTable(db: D1Database) {
-  await db.prepare(AI_BUDGET_SCHEMA_SQL).run();
 }
 
 async function ensureOddsCacheTable(db: D1Database) {
@@ -577,7 +583,6 @@ async function reserveBudget(env: RuntimeEnv): Promise<BudgetReservation> {
   }
 
   try {
-    await ensureBudgetTable(env.DB);
     const now = new Date().toISOString();
     const reservationMonth = monthKey();
     const result = await env.DB
@@ -589,7 +594,7 @@ async function reserveBudget(env: RuntimeEnv): Promise<BudgetReservation> {
           estimated_spend_micros = estimated_spend_micros + ?,
           request_count = request_count + 1,
           updated_at = ?
-        WHERE estimated_spend_micros + ? <= ?
+        WHERE estimated_spend_micros + rate_adjustment_micros + ? <= ?
         RETURNING month
       `)
       .bind(
@@ -618,9 +623,7 @@ async function reconcileBudget(
   const { reservedMicros, month } = reservation;
   const knownUsageMicros = estimateTokenCostMicros({
     model: env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL,
-    inputTokens: usage.inputTokens,
-    cachedInputTokens: usage.cachedInputTokens,
-    outputTokens: usage.outputTokens,
+    ...usage,
   });
   const reconciledMicros = usage.usageUncertain
     ? Math.max(reservedMicros, knownUsageMicros)
@@ -640,6 +643,7 @@ async function reconcileBudget(
         SET estimated_spend_micros = MAX(0, estimated_spend_micros + ?),
             input_tokens = input_tokens + ?,
             output_tokens = output_tokens + ?,
+            usage_micros = usage_micros + ?,
             updated_at = ?
         WHERE month = ?
       `)
@@ -647,6 +651,7 @@ async function reconcileBudget(
         adjustment,
         usage.inputTokens,
         usage.outputTokens,
+        usage.usageUncertain ? 0 : knownUsageMicros,
         new Date().toISOString(),
         month,
       )
@@ -760,38 +765,41 @@ function extractOutputText(response: Record<string, unknown>) {
   return "";
 }
 
-function responseUsage(response: Record<string, unknown>) {
-  const usage = response.usage && typeof response.usage === "object"
-    && !Array.isArray(response.usage)
-    ? response.usage as Record<string, unknown>
-    : null;
-  const validTokenCount = (value: unknown): value is number => (
-    typeof value === "number"
-    && Number.isFinite(value)
-    && Number.isInteger(value)
-    && value >= 0
-  );
-  const inputTokens = usage?.input_tokens;
-  const outputTokens = usage?.output_tokens;
-  const inputValid = validTokenCount(inputTokens);
-  const outputValid = validTokenCount(outputTokens);
-  const inputDetails = usage?.input_tokens_details
-    && typeof usage.input_tokens_details === "object"
-    && !Array.isArray(usage.input_tokens_details)
-    ? usage.input_tokens_details as Record<string, unknown>
-    : null;
-  const cachedInputCandidate = inputDetails?.cached_tokens;
-  const cachedInputTokens = validTokenCount(inputTokens)
-    && validTokenCount(cachedInputCandidate)
-    && cachedInputCandidate <= inputTokens
-    ? cachedInputCandidate
-    : 0;
-  return {
-    inputTokens: inputValid ? Number(usage?.input_tokens) : 0,
-    cachedInputTokens,
-    outputTokens: outputValid ? Number(usage?.output_tokens) : 0,
-    valid: inputValid && outputValid,
-  };
+function emptyUsage(): RuntimeUsage {
+  return { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, longCacheWriteTokens: 0,
+    outputTokens: 0, usageUncertain: false };
+}
+
+function accumulateUsage(total: RuntimeUsage, response: Record<string, unknown>) {
+  const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : null;
+  // The two short, fixed requests are far below this ceiling. Treat malformed
+  // metadata as uncertain, never as a reason to release a reservation.
+  const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= 10_000_000;
+  const usage = record(response.usage);
+  const input = usage?.input_tokens;
+  const output = usage?.output_tokens;
+  if (count(input)) total.inputTokens += input;
+  if (count(output)) total.outputTokens += output;
+  if (!count(input) || !count(output) || input === 0 || output === 0) total.usageUncertain = true;
+  if (usage?.input_tokens_details === undefined) return;
+  const details = record(usage.input_tokens_details);
+  const reads = details?.cached_tokens === undefined ? 0 : details.cached_tokens;
+  const writes = details?.cache_write_tokens === undefined ? 0 : details.cache_write_tokens;
+  const breakdown = record(details?.cache_write_tokens_details);
+  // The app never requests an extended cache lifetime. Older responses may
+  // omit the duration split, in which case writes use the standard lifetime.
+  const short = breakdown ? breakdown.ttl_30m_tokens : writes;
+  const long = breakdown ? breakdown.ttl_12h_tokens : 0;
+  if (!details || !count(input) || !count(reads) || !count(writes) || reads + writes > input
+    || (details.cache_write_tokens_details !== undefined && !breakdown)
+    || !count(short) || !count(long) || short + long !== writes) {
+    total.usageUncertain = true;
+    return;
+  }
+  total.cachedInputTokens += reads;
+  total.cacheWriteTokens += writes;
+  total.longCacheWriteTokens += long;
 }
 
 async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
@@ -831,11 +839,12 @@ async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
 
 async function createAIExplanation(
   env: RuntimeEnv,
-  game: SnapshotGame & { opponentStarName?: string },
+  game: ForecastExplanationGame,
   controls: ScenarioControls,
   forecast: ForecastResult,
   sourceUpdatedAt: string,
   usage: RuntimeUsage,
+  selectionOnly = false,
 ) {
   const model = env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
   const comparisonEvidence = buildComparisonEvidence({ forecast, controls, opponentStarName: game.opponentStarName });
@@ -843,12 +852,9 @@ async function createAIExplanation(
     model,
     game,
     controls,
+    selectionOnly,
   }));
-  const firstUsage = responseUsage(first);
-  usage.inputTokens += firstUsage.inputTokens;
-  usage.cachedInputTokens += firstUsage.cachedInputTokens;
-  usage.outputTokens += firstUsage.outputTokens;
-  usage.usageUncertain = usage.usageUncertain || !firstUsage.valid;
+  accumulateUsage(usage, first);
   const firstOutput = Array.isArray(first.output) ? first.output : [];
   const functionCalls = firstOutput.filter(
     (item) => item && typeof item === "object" && (item as { type?: string }).type === "function_call",
@@ -886,16 +892,13 @@ async function createAIExplanation(
     model,
     game,
     controls,
+    selectionOnly,
     firstOutput: firstOutput as Array<Record<string, unknown>>,
     callId: functionCall.call_id,
     forecast,
     sourceUpdatedAt,
   }));
-  const secondUsage = responseUsage(second);
-  usage.inputTokens += secondUsage.inputTokens;
-  usage.cachedInputTokens += secondUsage.cachedInputTokens;
-  usage.outputTokens += secondUsage.outputTokens;
-  usage.usageUncertain = usage.usageUncertain || !secondUsage.valid;
+  accumulateUsage(usage, second);
 
   let explanation: Record<string, unknown>;
   try {
@@ -904,6 +907,15 @@ async function createAIExplanation(
     throw new RuntimeAIError("output_parse_failed", {
       validationStatus: "failed",
     });
+  }
+  if (selectionOnly) {
+    if (!explanation || typeof explanation !== "object" || Array.isArray(explanation)
+      || Object.keys(explanation).length !== 1 || !Object.hasOwn(explanation, "comparisonEvidenceIds")) {
+      throw new RuntimeAIError("output_validation_failed", { validationStatus:"failed" });
+    }
+    // Only IDs cross the model boundary. Reattach the same trusted tool result
+    // and run the existing full contract and evidence validation below.
+    explanation = { ...forecast, sourceUpdatedAt, comparisonEvidenceIds:explanation.comparisonEvidenceIds };
   }
   const governedExplanation = {
     summary: `The governed forecast assigns Dallas a ${formatProbability(forecast.probability)} win probability against ${game.opponentName}.`,
@@ -1079,6 +1091,17 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
     };
   };
   const bundledScenario = buildScenario(bundledMarketContext(snapshotGame));
+  // All facts fit the instant view. A direct request must be as inexpensive as
+  // the browser path, including when the client omits the controls entirely.
+  if (!hasSelectionChoice(buildComparisonEvidence({ forecast: bundledScenario.forecast, controls }))) {
+    const { forecast, fallback, marketEvidence } = bundledScenario;
+    return terminalForecastResponse(env, {
+      forecast, explanation: fallback, marketEvidence, fallbackReason: null,
+    }, reliabilityReceipt({
+      mode: "deterministic", requestId, model, forecastVersion: forecast.modelVersion,
+      validationStatus: "not_run", startedAt, fallbackReasonCode: null, sourceUpdatedAt: marketEvidence.retrievedAt,
+    }), 200, undefined, false);
+  }
   const fallbackResponse = async (
     scenario: ReturnType<typeof buildScenario>,
     reasonCode: AIFallbackReasonCode,
@@ -1140,12 +1163,7 @@ async function forecastResponse(request: Request, env: RuntimeEnv) {
     return fallbackResponse(scenario, reservation.reasonCode);
   }
 
-  const usage: RuntimeUsage = {
-    inputTokens: 0,
-    cachedInputTokens: 0,
-    outputTokens: 0,
-    usageUncertain: false,
-  };
+  const usage = emptyUsage();
   let explanation: Record<string, unknown> | null = null;
   let failure: RuntimeAIError | null = null;
   try {
@@ -1246,13 +1264,14 @@ async function tokensMatch(left: string, right: string) {
 
 async function operatorBudgetStatus(env: RuntimeEnv) {
   if (!env.DB) throw new Error("Budget ledger unavailable");
-  await ensureBudgetTable(env.DB);
   const month = monthKey();
   const row = await env.DB
     .prepare(`
       SELECT
         month,
         estimated_spend_micros,
+        usage_micros,
+        rate_adjustment_micros,
         request_count,
         input_tokens,
         output_tokens,
@@ -1263,7 +1282,13 @@ async function operatorBudgetStatus(env: RuntimeEnv) {
     .bind(month)
     .first<AIBudgetStatusRow>();
   const model = env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
-  const estimatedSpendMicros = Math.max(0, row?.estimated_spend_micros ?? 0);
+  const recorded = row?.estimated_spend_micros ?? 0;
+  const usage = row?.usage_micros ?? 0;
+  const adjustment = row?.rate_adjustment_micros ?? 0;
+  if (![recorded, usage, adjustment].every(n => Number.isSafeInteger(n) && n >= 0) || usage > recorded) {
+    throw new Error("Inconsistent budget ledger");
+  }
+  const estimatedSpendMicros = recorded + adjustment;
   const applicationCutoffMicros = budgetLimitMicros(env);
   const smokeTestThresholdMicros = Math.round(STANDARD_SMOKE_TEST_THRESHOLD_USD * 1_000_000);
   const standardForecastReservationMicros = requestReservationMicros(model);
@@ -1277,6 +1302,11 @@ async function operatorBudgetStatus(env: RuntimeEnv) {
     scope: "application_metered",
     month,
     estimatedSpendUsd: estimatedSpendMicros / 1_000_000,
+    rateVersion: RATE_VERSION,
+    recordedSpendUsd: recorded / 1_000_000,
+    rateAdjustmentUsd: adjustment / 1_000_000,
+    estimatedUsageUsd: (usage + adjustment) / 1_000_000,
+    reservedOrUnverifiedUsd: (recorded - usage) / 1_000_000,
     applicationCutoffUsd: applicationCutoffMicros / 1_000_000,
     projectBudgetUsd: MAX_PROJECT_BUDGET_USD,
     smokeTestThresholdUsd: smokeTestThresholdMicros / 1_000_000,
@@ -1556,8 +1586,127 @@ async function oddsResponse(env: RuntimeEnv) {
   }
 }
 
+// One-time, authenticated reconciliation of the eight original public receipts.
+// Never rewrite an event or release an uncertain hold. This only populates the
+// new accounting columns, once, on the exact matching deployment.
+async function reconcileOriginalTrials(db: D1Database) {
+  const stored = await db.prepare("SELECT slot, receipt FROM selection_trials_20261220 WHERE slot BETWEEN 0 AND 7 ORDER BY slot")
+    .all<{slot:number;receipt:string}>();
+  if (stored.results.length !== 8 || !stored.results.every(({slot, receipt}, i) =>
+    slot === i && JSON.stringify(JSON.parse(receipt)) === JSON.stringify(originalTrials[i]))) return false;
+  const recorded = originalTrials.reduce((sum, row) => sum + row.estimatedMicros, 0);
+  const delta = originalTrials.reduce((sum, row) => sum + estimateTokenCostMicros(row), 0) - recorded;
+  if (recorded !== 63607 || delta !== 25636) return false;
+  // Only count ordinary, validated, metered runs from before the new fields.
+  // A full reservation or an unrecognized prior entry stays unverified.
+  const old = await db.prepare(`SELECT COALESCE(SUM(estimated_cost_micros),0) AS known
+    FROM ai_run_ledger WHERE created_at >= '2026-12-01T00:00:00Z' AND created_at < '2026-12-20T23:14:00Z'
+      AND mode='ai' AND validation_status='passed' AND model='gpt-5.6-luna' AND fallback_reason_code IS NULL
+      AND input_tokens > 0 AND output_tokens > 0 AND estimated_cost_micros BETWEEN 1 AND 24999`).first<{known:number}>();
+  if (!old || !Number.isSafeInteger(old.known) || old.known < 0) return false;
+  const verified = recorded + old.known;
+  await db.prepare(`UPDATE ai_monthly_budget
+    SET rate_adjustment_micros = ?, usage_micros = usage_micros + ?
+    WHERE month = '2026-12' AND rate_adjustment_micros = 0 AND request_count >= 8
+      AND estimated_spend_micros >= usage_micros + ?`).bind(delta, verified, verified).run();
+  const row = await db.prepare("SELECT rate_adjustment_micros AS correction FROM ai_monthly_budget WHERE month = '2026-12'")
+    .first<{correction:number}>();
+  return row?.correction === delta;
+}
+
+// Temporary fixed-input qualification run. No visitor input, free-form prompts,
+// model names, stored provider output, or reliance on the read-only budget key.
+async function comparisonTrial(request: Request, env: RuntimeEnv) {
+  const deny = (status: number) => jsonResponse({ available: false }, status, operatorBudgetHeaders());
+  const key = env.LUNA_COMPARISON_TOKEN?.trim();
+  const token = bearerToken(request);
+  if (!key || key.length < 40 || !token || token.length > 128 ||
+      Date.now() >= Date.parse("2026-12-21T04:00:00Z") ||
+      request.method !== "POST" || new URL(request.url).search ||
+      request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+      !(await tokensMatch(key, token))) return deny(404);
+  // A zero-byte Workers POST still has a ReadableStream. Authenticate first.
+  // Never buffer user content. Only a stream that ends without bytes qualifies.
+  if (request.headers.has("Content-Length") && request.headers.get("Content-Length") !== "0") return deny(400);
+  if (request.body) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && (first.value.byteLength || !(await reader.read()).done)) {
+        await reader.cancel();
+        return deny(400);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const slot = request.headers.get("X-Comparison-Slot") ?? "";
+  if (slot !== "prepare" && !/^(8|9|1[0-5])$/.test(slot)) return deny(400);
+  const db = env.DB;
+  if (!db || !env.OPENAI_API_KEY || selectionCases.length !== 4) return deny(503);
+  if (slot === "prepare") {
+    const ready = await reconcileOriginalTrials(db);
+    return ready ? jsonResponse({ready:true},200,operatorBudgetHeaders()) : deny(409);
+  }
+  const basis = await db.prepare("SELECT rate_adjustment_micros AS correction FROM ai_monthly_budget WHERE month = '2026-12'")
+    .first<{correction:number}>();
+  if (basis?.correction !== 25636) return deny(409);
+  const index = Math.floor((Number(slot) - 8) / 2);
+  const selectionOnly = Number(slot) % 2 === 1;
+  const model = selectionOnly ? "gpt-5.6-luna" : "gpt-6-luna";
+  if (requestReservationMicros(model) > 25000) return deny(503);
+  const runtime = { ...env, OPENAI_API_KEY: env.OPENAI_API_KEY, DB: db,
+    OPENAI_MODEL: model, AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD };
+  const { game, controls, forecast } = selectionInput(index);
+  const started = Date.now();
+  // Even concurrent calls cannot spend twice. A fault after claiming burns the
+  // slot. Eight new slots reserve $0.20 at most. The first eight reserved $0.32.
+  const claimed = await db.prepare("INSERT OR IGNORE INTO selection_trials_20261220 (slot) VALUES (?)").bind(Number(slot)).run();
+  if (!claimed.success) return deny(503);
+  if (claimed.meta.changes !== 1) {
+    const cached = await db.prepare("SELECT receipt FROM selection_trials_20261220 WHERE slot = ?")
+      .bind(Number(slot)).first<{receipt:string|null}>();
+    return cached?.receipt ? jsonResponse(JSON.parse(cached.receipt), 200, operatorBudgetHeaders()) : deny(409);
+  }
+  const rate = await consumeAnonymousAIRateLimit(runtime);
+  if (!rate.allowed) return deny(429);
+  const reservation = await reserveBudget(runtime);
+  if (!reservation.ok) return deny(503);
+  const usage = emptyUsage();
+  let failure: RuntimeAIError | null = null;
+  let ids: unknown = null;
+  try {
+    const explanation = await createAIExplanation(runtime, game, controls, forecast, game.sourceUpdatedAt, usage, selectionOnly);
+    ids = explanation.comparisonEvidence.map(item => item.id);
+  } catch (error) {
+    failure = runtimeFailure(error);
+    usage.usageUncertain ||= failure.usageUncertain;
+  }
+  const cost = await reconcileBudget(runtime, reservation, usage);
+  const report = {
+    slot: Number(slot), caseId: selectionCases[index].id, model,
+    startedAt: new Date(started).toISOString(), latencyMs: Date.now() - started,
+    validation: failure ? "fallback" : "passed", failure: failure?.reasonCode ?? null, ids,
+    accounting: usage.usageUncertain || !cost.reconciled ? "reserve" : "usage",
+    estimatedMicros: cost.estimatedCostMicros, reservedMicros: reservation.reservedMicros,
+    inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
+    cacheWriteTokens: usage.cacheWriteTokens, longCacheWriteTokens: usage.longCacheWriteTokens, rateVersion: RATE_VERSION,
+    probability: forecast.probability, modelVersion: forecast.modelVersion, sourceChecked: game.sourceUpdatedAt,
+    prompt: selectionOnly ? SELECTION_PROMPT_VERSION : AI_PROMPT_VERSION,
+    contract: selectionOnly ? SELECTION_CONTRACT_VERSION : AI_CONTRACT_VERSION, evaluation: AI_EVAL_VERSION,
+  };
+  const saved = await db.prepare("UPDATE selection_trials_20261220 SET receipt = ? WHERE slot = ? AND receipt IS NULL")
+    .bind(JSON.stringify(report), Number(slot)).run();
+  if (!saved.success || saved.meta.changes !== 1) return deny(503);
+  return jsonResponse(report, 200, operatorBudgetHeaders());
+}
+
 export async function handleApiRequest(request: Request, env: RuntimeEnv) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/luna-qualification") {
+    try { return await comparisonTrial(request, env); }
+    catch { return jsonResponse({ available: false }, 503, operatorBudgetHeaders()); }
+  }
   if (url.pathname === "/api/forecast" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {

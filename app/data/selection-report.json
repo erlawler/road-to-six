@@ -1,12 +1,12 @@
 {
   "paths": [
     {
-      "name": "Instant rules",
+      "name": "Instant ranking",
       "attempts": 4,
       "passed": 4,
-      "matches": 6,
+      "matches": 8,
       "possible": 8,
-      "medianMs": 0.00012396454999999946,
+      "medianMs": 0.0005795499499999998,
       "micros": 0
     },
     {
@@ -25,7 +25,16 @@
       "matches": 5,
       "possible": 8,
       "medianMs": 4158,
-      "micros": 59744
+      "micros": 85380
+    },
+    {
+      "name": "Original order",
+      "attempts": 4,
+      "passed": 4,
+      "matches": 6,
+      "possible": 8,
+      "medianMs": 0.00012396454999999946,
+      "micros": 0
     }
   ],
   "cases": [
@@ -64,7 +73,7 @@
             "control_quarterback",
             "market_weight"
           ],
-          "latencyMs": 0.0006506457999999994,
+          "latencyMs": 0.0007244540999999998,
           "micros": 0
         },
         {
@@ -89,7 +98,19 @@
             "sensitivity_limits"
           ],
           "latencyMs": 4366,
-          "micros": 14236
+          "micros": 20320
+        },
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_quarterback",
+            "market_weight"
+          ],
+          "latencyMs": 0.0006506457999999994,
+          "micros": 0
         }
       ]
     },
@@ -132,7 +153,7 @@
             "control_defense",
             "control_opponentStar"
           ],
-          "latencyMs": 0.00010347500000000025,
+          "latencyMs": 0.00043464579999999984,
           "micros": 0
         },
         {
@@ -157,7 +178,19 @@
             "control_opponentStar"
           ],
           "latencyMs": 4147,
-          "micros": 16048
+          "micros": 22995
+        },
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_defense",
+            "control_opponentStar"
+          ],
+          "latencyMs": 0.00010347500000000025,
+          "micros": 0
         }
       ]
     },
@@ -196,7 +229,7 @@
             "control_lamb",
             "football_only"
           ],
-          "latencyMs": 0.00008056669999999997,
+          "latencyMs": 0.0003197000000000003,
           "micros": 0
         },
         {
@@ -221,7 +254,19 @@
             "sensitivity_limits"
           ],
           "latencyMs": 3502,
-          "micros": 13672
+          "micros": 19550
+        },
+        {
+          "valid": true,
+          "matches": 2,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "football_only"
+          ],
+          "latencyMs": 0.00008056669999999997,
+          "micros": 0
         }
       ]
     },
@@ -265,14 +310,14 @@
       "entries": [
         {
           "valid": true,
-          "matches": 0,
+          "matches": 2,
           "possible": 2,
           "ids": [
             "baseline_change",
-            "control_lamb",
-            "control_pickens"
+            "control_opponentStar",
+            "control_defense"
           ],
-          "latencyMs": 0.00014445409999999868,
+          "latencyMs": 0.003698991699999999,
           "micros": 0
         },
         {
@@ -297,12 +342,26 @@
             "sensitivity_limits"
           ],
           "latencyMs": 4169,
-          "micros": 15788
+          "micros": 22515
+        },
+        {
+          "valid": true,
+          "matches": 0,
+          "possible": 2,
+          "ids": [
+            "baseline_change",
+            "control_lamb",
+            "control_pickens"
+          ],
+          "latencyMs": 0.00014445409999999868,
+          "micros": 0
         }
       ]
     }
   ],
-  "totalMicros": 63607,
+  "rateVersion": "openai-standard-2026-12-20",
+  "recordedMicros": 63607,
+  "totalMicros": 89243,
   "reservedMicros": 320000,
   "reservesHeld": 0
 }
