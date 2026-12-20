@@ -1566,9 +1566,24 @@ async function comparisonTrial(request: Request, env: RuntimeEnv) {
   const token = bearerToken(request);
   if (!key || key.length < 40 || !token || token.length > 128 ||
       Date.now() >= Date.parse("2026-12-21T19:30:00Z") ||
-      request.method !== "POST" || request.body !== null || new URL(request.url).search ||
+      request.method !== "POST" || new URL(request.url).search ||
       request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
       !(await tokensMatch(key, token))) return deny(404);
+  // A zero-byte Workers POST still has a ReadableStream. Authenticate first.
+  // Never buffer user content. Only a stream that ends without bytes qualifies.
+  if (request.headers.has("Content-Length") && request.headers.get("Content-Length") !== "0") return deny(400);
+  if (request.body) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && (first.value.byteLength || !(await reader.read()).done)) {
+        await reader.cancel();
+        return deny(400);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
   const slot = request.headers.get("X-Comparison-Slot") ?? "";
   if (!/^[0-7]$/.test(slot)) return deny(400);
   const index = Math.floor(Number(slot) / 2);

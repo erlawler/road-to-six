@@ -33,6 +33,12 @@ test("the qualification route is closed without its own key, fixed slot and time
   for (const req of [request(0,"bad"), request(0,env.BUDGET_STATUS_TOKEN),request(8),request(-1),request("01"),request("model"),request(1,key,{body:"{}"}),request(0,key,{method:"GET"})]) {
     assert.ok([400,404].includes((await app.fetch(req,env,ctx)).status));
   }
+  const mismatch = request(0,key,{body:"not empty"});
+  mismatch.headers.set("Content-Length","0");
+  assert.equal((await app.fetch(mismatch,env,ctx)).status,400);
+  const fromBrowser = request(0);
+  fromBrowser.headers.set("Origin","https://test.invalid");
+  assert.equal((await app.fetch(fromBrowser,env,ctx)).status,404);
   assert.equal((await app.fetch(request(0),{...env,RELEASE_COMPARISON_TOKEN:null},ctx)).status,404);
   assert.equal((await app.fetch(request(0),{...env,DB:null},ctx)).status,503);
   assert.equal((await app.fetch(request(0),{...env,AI_MONTHLY_BUDGET_USD:"0"},ctx)).status,503);
@@ -61,7 +67,10 @@ test("one slot returns a sanitized receipt and a duplicate cannot spend again", 
       ...data.forecast,sourceUpdatedAt:data.sourceUpdatedAt,comparisonEvidenceIds:selectionInput(0).rules,
     })}]}]});
   });
-  const first = app.fetch(request(0),env,ctx);
+  const zero = request(0,key,{body:""});
+  zero.headers.set("Content-Length","0");
+  assert.ok(zero.body);
+  const first = app.fetch(zero,env,ctx);
   await entered;
   const b = await app.fetch(request(0),env,ctx);
   release();
