@@ -1,6 +1,7 @@
 "use client";
 
 import FantasyShowcase from "./fantasy-showcase";
+import { ScenarioDesk } from "./scenario-desk";
 import { DecisionReview } from "./decision-review";
 import { ForecastBasis } from "./forecast-basis";
 import { contextPlan } from "../lib/context-plan.mjs";
@@ -29,7 +30,7 @@ import { footballSnapshotFreshness } from "@/lib/source-freshness.mjs";
 import { cowboysSeasonState, gameProgress, scenarioContextKey } from "@/lib/season-state.mjs";
 import { explanationAvailability, marketAvailability, type MarketRequestState } from "@/lib/forecast-presentation.mjs";
 
-import { buildComparisonEvidence, forecastMix, selectComparisonEvidence } from "@/lib/scenario-comparison.mjs";
+import { buildComparisonEvidence, forecastMix, formatPointChange, comparisonProbability, selectComparisonEvidence } from "@/lib/scenario-comparison.mjs";
 
 type Player = FootballState["snapshot"]["players"][number];
 
@@ -353,7 +354,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
   });
   const verificationLabel = seasonState.pending.length ? "Result pending" : footballUnverified ? "Unavailable"
     : seasonState.status === "schedule_unconfirmed" ? "Kickoff TBD" : seasonState.current ? "Verified" : "Refresh needed";
-  const scenarioDeltaLabel = `${displayedForecast.scenarioDelta > 0 ? "+" : ""}${(displayedForecast.scenarioDelta * 100).toFixed(1)} pp`;
+  const scenarioDeltaLabel = `${formatPointChange(displayedForecast.scenarioDelta*100)} pp`;
   const mathMatches = Math.abs(50 + displayedForecast.drivers.reduce((sum, driver) => sum + driver.impact, 0) - displayedForecast.probability * 100) < 1e-8;
   const visibleRuntimeStatus = aiAvailability.reason ?? (hasAI
     ? "Selection complete. Change a control to compare a different scenario."
@@ -539,6 +540,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
           <div className="hero-actions">
             <a className="primary-action" href={canExplore ? "#forecast" : "#replay"}>{preview ? "Explore a future game" : canExplore ? "Run the forecast" : "Replay a game"}</a>
             <a className="secondary-action" href="#ai-decisions">Review my AI decisions</a>
+            <a className="secondary-action" href="#ask-scenario">Ask a what-if</a>
           </div>
           <div className="source-stamp">
             <span>{canExplore ? "nflverse" : "Archive"}</span>
@@ -574,6 +576,14 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
         </article> : <Replay data={replay} />}
       </section>
 
+      <ScenarioDesk key={canExplore ? [contextKey, selectedGame.id, marketMetadata?.retrievedAt, preview].join(":") : "frozen"}
+        active={canExplore ? {
+          game:{ ...effectiveGame, venue:effectiveGame.venue as "home"|"away"|"neutral",opponentStarName:opponentLeader?.name },
+          ratings:snapshot.ratings, controls,
+          label:`Week ${selectedGame.week} · ${selectedGame.opponentName}${preview ? " · Dated preview" : ""}`,
+          verified:snapshot.season.verifiedAt ?? "", marketTime:liveMarket ? marketMetadata?.retrievedAt : undefined,
+          onApply:(next)=>{ setControls(next); setRuntimeResult(null); setRuntimeStatus("Local scenario updated. No model request."); },
+        } : null} />
       <DecisionReview benchmark={snapshot.backtest} canExplore={canExplore} />
 
       <section className="season-state" id="evidence" aria-labelledby="season-state-title">
@@ -737,8 +747,8 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
             <section className="scenario-comparison" aria-labelledby="comparison-title">
               <h4 id="comparison-title">What changed from baseline</h4>
               <dl>
-                <div><dt>All controls at 100%</dt><dd>{percent(displayedForecast.baselineProbability)}</dd></div>
-                <div><dt>Your scenario</dt><dd>{percent(displayedForecast.probability)}</dd></div>
+                <div><dt>All controls at 100%</dt><dd>{comparisonProbability(displayedForecast.baselineProbability,displayedForecast.scenarioDelta)}</dd></div>
+                <div><dt>Your scenario</dt><dd>{comparisonProbability(displayedForecast.probability,displayedForecast.scenarioDelta)}</dd></div>
                 <div><dt>Change</dt><dd>{scenarioDeltaLabel}</dd></div>
               </dl>
               <ForecastBasis marketImplied={displayedForecast.marketImplied} controls={controls} opponentStarName={opponentLeader?.name} />
@@ -763,7 +773,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
               {displayedExplanation.drivers.slice(0, 3).map((driver) => (
                 <div key={driver.label}>
                   <span>{driver.label}</span>
-                  <strong>{typeof driver.impact === "number" ? `${driver.impact > 0 ? "+" : ""}${driver.impact.toFixed(1)} pp` : driver.impact}</strong>
+                  <strong>{typeof driver.impact === "number" ? `${formatPointChange(driver.impact)} pp` : driver.impact}</strong>
                   <small>{driver.evidence}</small>
                 </div>
               ))}
@@ -1020,8 +1030,9 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
             <p>
               On December 16, 2026, I compared a validated AI response with the default Dallas vs. Rams view.
               Both showed 33.8% and the same three facts in the same order. The AI request took 7.953 seconds and cost an estimated $0.000863.
-              The forecast now skips the request when every fact already fits. One test motivated the decision;
-              the value of ranking a larger set is still open.{" "}
+              The forecast now skips the request when every fact already fits. The December 20 comparison then tested four larger evidence sets.
+              The instant rules matched six of eight target facts, versus five for each model.{" "}
+              <a className="six-study-link" href="#selection-results">Replay the comparison.</a>{" "}
               <a className="six-study-link" href="#synthetic-research">Compare the separate synthetic pilot.</a>
             </p>
             <p>
@@ -1052,9 +1063,9 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
             <h3 id="eval-proof-title">17 of 17 expected outcomes detected.</h3>
             <p>
               Evaluation v1.1.1 covers contract integrity and grounded comparison selection.
-              These are offline safety checks, not proof of user comprehension. The July 27, 2026 live
-              scorecard passed four of four AI and deterministic cases under the earlier contract;
-              that historical sample does not validate this candidate.
+              These checks are offline. Human comprehension remains unmeasured. The July 27, 2026 live
+              scorecard passed four of four AI and deterministic cases under the earlier contract.
+              The <a href="#agent-results">December agent evaluation</a> separately tests when tools must withhold an answer.
             </p>
           </div>
           <dl>

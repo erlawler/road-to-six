@@ -13,7 +13,9 @@ The instant answer is the default. Optional AI selects approved facts. It cannot
 | --- | --- |
 | [544 historical games](docs/model-card.md) | The blended Brier score was 0.2068 versus 0.2205 for football and 0.2059 for the market. Lower is better. I kept the market baseline visible and started a [pregame record](docs/prospective-forecast.md). |
 | [Five simulated personas](docs/showcase-case-study.md) | Both views reached the rubric ceiling. An audit found the weight missing in 57 multi-control combinations. I moved it out of the ranked facts. Human comprehension remains unmeasured. |
-| [Selector comparison](docs/selection-comparison.md) | The same four cases test relevance independently from grounding, cost and latency. The [offline suite](docs/ai-evaluation.md) separately checks invalid outputs and fallback. |
+| [Selector comparison](docs/selection-comparison.md) | All eight live responses preserved the calculation. Instant rules surfaced 6 of 8 target facts, versus 5 for each model. I kept the free path first. [Replay the decisions](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). |
+| [Agent evaluation](docs/mcp-agent-evaluation.md) | Twelve guided reads around kickoff exposed five unavailable responses that retained a game. I cleared that field and tested 48 offline calls across eight states. |
+| [Conversational scenarios](https://road-to-six-erl.erlrickylre.chatgpt.site/#ask-scenario) | Try “Dak 50% and Lamb 80%”, then “Why?” and “Compare without market”. A local parser calls the same forecast code. No question text leaves the device. |
 
 July release assets and the [undeployed September candidate](docs/flagship-candidate-2026-09-07.md) are historical evidence. The current release record distinguishes source, deployment and observed runtime behavior.
 
@@ -26,7 +28,7 @@ July release assets and the [undeployed September candidate](docs/flagship-candi
 | Showcase audience | Technical product managers, AI product leaders, platform and engineering partners, analytics practitioners, and product peers |
 | Product user | Football fans exploring how named assumptions and market evidence affect an educational forecast |
 | Core job | Inspect football and market evidence, change assumptions, and understand a traceable probability and its uncertainty |
-| Product scope | Real roster, schedule, player, game, and current market data; scenario modeling; model audit; runtime AI explanation |
+| Product scope | Verified football data, market inputs when available, local what-if questions, a model audit and optional AI fact selection |
 | Key constraint | $0 sports-data vendor spend and no more than $10 monthly runtime AI spend |
 | Release record | [Dated checks and hosting versions](RELEASE_NOTES.md). The July v1.0.0 tag is historical. |
 
@@ -80,7 +82,7 @@ Road to Six makes the decision path visible:
 
 The [original social preview](public/og-market-context.png) and [July walkthrough](docs/media/road-to-six-demo.webp) document the initial design.
 
-The following results describe the July 2026 release and bounded evaluation samples. Dependency posture, data coverage, and production behavior change over time. Use the dated candidate review for subsequent findings; these results do not validate the current candidate. Elo uses prior completed results, but the historical CSV lacks archived quote timestamps. The market comparison is a retrospective historical-price benchmark, not proof of a prospective fixed-lead-time forecast. See the [model card](docs/model-card.md).
+The following results describe the July 2026 release and bounded evaluation samples. Dependency posture, data coverage, and production behavior change over time. Use the [December release record](RELEASE_NOTES.md) for subsequent changes and dated validation. Elo uses prior completed results, but the historical CSV lacks archived quote timestamps. The market comparison is a retrospective historical-price benchmark, not proof of a prospective fixed-lead-time forecast. See the [model card](docs/model-card.md).
 
 | Outcome | Verified evidence |
 |---|---|
@@ -149,6 +151,9 @@ Anthropic is not integrated in v1.0.0. Supporting it would require a separate ad
 | Artifact | What it demonstrates |
 |---|---|
 | [90-second reviewer guide](docs/flagship-reviewer-guide.md) | A concise demonstration with explicit production and candidate boundaries |
+| [December live comparison](docs/selection-comparison.md) | Results, saved receipts, cost accounting and relevance rubric |
+| [Agent evaluation](docs/mcp-agent-evaluation.md) | Twelve observed calls, the payload defect and compiled Worker checks |
+| [Pregame forecast record](docs/prospective-forecast.md) | Timestamped inputs and rules for scoring verified finals |
 | [September candidate review](docs/flagship-candidate-2026-09-07.md) | Audit findings, candidate changes, validation state, and release boundaries |
 | [Data freshness policy](docs/data-freshness-policy.md) | Per-source age expectations, coverage gaps, and refresh ownership |
 | [Detailed showcase case study](docs/showcase-case-study.md) | Product narrative, ownership, tradeoffs, evidence, and lessons |
@@ -180,7 +185,7 @@ Anthropic is not integrated in v1.0.0. Supporting it would require a separate ad
 Requirements: Node.js 22.19.0 or newer.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
@@ -194,12 +199,14 @@ npm run typecheck
 npm run lint
 npm run data:validate
 npm run eval
+npm run eval:selection
 npm test
+npm run eval:agent
 npm run build
 npm audit --audit-level=high
 ```
 
-Run the bounded four-scenario live scorecard only with the local server, valid server-side credentials, and available AI budget:
+The checks above do not call a model. The separate July-style live scorecard below needs a local server, server-side credentials, explicit spending approval and available budget. It does not rerun the retired December comparison.
 
 ```bash
 LIVE_EVAL_BASE_URL=http://localhost:3000 \

@@ -4,6 +4,14 @@ All notable changes to Road to Six are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## December 20, 2026 | Scenario explorer and AI evaluation
+
+- Added a local question flow for six participation controls, follow-up explanations, reset and a comparison without market data. Supplied a frozen practice matchup for any point in the season.
+- Replayed eight model selections against instant rules. Preserved the cheaper default and surfaced the largest isolated effects in the explanation. Fixed the negative-zero display for small net changes.
+- Completed [guided read-tool evaluation](docs/mcp-agent-evaluation.md). Cleared residual game objects on unavailable results and added coverage across eight source conditions.
+- Retired the qualification handler and its temporary binding. Added reproducible offline scoring and a neutral, offline [study kit](docs/usability-session-kit.md). Human research remains open.
+- Published an [evidence index](RELEASE_NOTES.md) separating historical releases, live observations and controlled tests.
+
 ## December 20, 2026 | Qualification
 
 - Reconciled the saved December product with GitHub, including coverage, roster and dependency corrections.

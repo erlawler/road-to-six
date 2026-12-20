@@ -1,5 +1,4 @@
 import { aiTrends } from "./ai-trends";
-import { selectionCases, selectionInput, selectionModels } from "../evals/selection-benchmark.mjs";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState } from "../lib/football-store.mjs";
 import { footballSnapshotFreshness } from "../lib/source-freshness.mjs";
@@ -52,7 +51,6 @@ type RuntimeEnv = {
   OPENAI_MODEL?: string;
   AI_MONTHLY_BUDGET_USD?: string;
   BUDGET_STATUS_TOKEN?: string;
-  RELEASE_COMPARISON_TOKEN?: string;
 };
 
 type AIBudgetStatusRow = {
@@ -1558,89 +1556,8 @@ async function oddsResponse(env: RuntimeEnv) {
   }
 }
 
-// Temporary fixed-input qualification run. No visitor input, free-form prompts,
-// model names, stored provider output, or reliance on the read-only budget key.
-async function comparisonTrial(request: Request, env: RuntimeEnv) {
-  const deny = (status: number) => jsonResponse({ available: false }, status, operatorBudgetHeaders());
-  const key = env.RELEASE_COMPARISON_TOKEN?.trim();
-  const token = bearerToken(request);
-  if (!key || key.length < 40 || !token || token.length > 128 ||
-      Date.now() >= Date.parse("2026-12-21T19:30:00Z") ||
-      request.method !== "POST" || new URL(request.url).search ||
-      request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
-      !(await tokensMatch(key, token))) return deny(404);
-  // A zero-byte Workers POST still has a ReadableStream. Authenticate first.
-  // Never buffer user content. Only a stream that ends without bytes qualifies.
-  if (request.headers.has("Content-Length") && request.headers.get("Content-Length") !== "0") return deny(400);
-  if (request.body) {
-    const reader = request.body.getReader();
-    try {
-      const first = await reader.read();
-      if (!first.done && (first.value.byteLength || !(await reader.read()).done)) {
-        await reader.cancel();
-        return deny(400);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-  }
-  const slot = request.headers.get("X-Comparison-Slot") ?? "";
-  if (!/^[0-7]$/.test(slot)) return deny(400);
-  const index = Math.floor(Number(slot) / 2);
-  const model = selectionModels[Number(slot) % 2];
-  const db = env.DB;
-  if (!db || !env.OPENAI_API_KEY || !isApprovedOpenAIModel(model) ||
-      requestReservationMicros(model) > 55000 || selectionCases.length !== 4) return deny(503);
-  const runtime = { ...env, OPENAI_API_KEY: env.OPENAI_API_KEY, DB: db,
-    OPENAI_MODEL: model, AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD };
-  const { game, controls, forecast } = selectionInput(index);
-  const started = Date.now();
-  // Even concurrent calls cannot spend twice. A fault after claiming burns the
-  // slot. The eight slots reserve at most $0.32 with the checked-in rate table.
-  await db.prepare("CREATE TABLE IF NOT EXISTS selection_trials_20261220 (slot INTEGER PRIMARY KEY, receipt TEXT)").run();
-  const claimed = await db.prepare("INSERT OR IGNORE INTO selection_trials_20261220 (slot) VALUES (?)").bind(Number(slot)).run();
-  if (!claimed.success) return deny(503);
-  if (claimed.meta.changes !== 1) {
-    const cached = await db.prepare("SELECT receipt FROM selection_trials_20261220 WHERE slot = ?")
-      .bind(Number(slot)).first<{receipt:string|null}>();
-    return cached?.receipt ? jsonResponse(JSON.parse(cached.receipt), 200, operatorBudgetHeaders()) : deny(409);
-  }
-  const rate = await consumeAnonymousAIRateLimit(runtime);
-  if (!rate.allowed) return deny(429);
-  const reservation = await reserveBudget(runtime);
-  if (!reservation.ok) return deny(503);
-  const usage: RuntimeUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, usageUncertain: false };
-  let failure: RuntimeAIError | null = null;
-  let ids: unknown = null;
-  try {
-    const explanation = await createAIExplanation(runtime, game, controls, forecast, game.sourceUpdatedAt, usage);
-    ids = explanation.comparisonEvidence.map(item => item.id);
-  } catch (error) {
-    failure = runtimeFailure(error);
-    usage.usageUncertain ||= failure.usageUncertain;
-  }
-  const cost = await reconcileBudget(runtime, reservation, usage);
-  const report = {
-    slot: Number(slot), caseId: selectionCases[index].id, model,
-    startedAt: new Date(started).toISOString(), latencyMs: Date.now() - started,
-    validation: failure ? "fallback" : "passed", failure: failure?.reasonCode ?? null, ids,
-    accounting: usage.usageUncertain || !cost.reconciled ? "reserve" : "usage",
-    estimatedMicros: cost.estimatedCostMicros, reservedMicros: reservation.reservedMicros,
-    inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
-    probability: forecast.probability, modelVersion: forecast.modelVersion, sourceChecked: game.sourceUpdatedAt,
-    prompt: AI_PROMPT_VERSION, contract: AI_CONTRACT_VERSION, evaluation: AI_EVAL_VERSION,
-  };
-  await db.prepare("UPDATE selection_trials_20261220 SET receipt = ? WHERE slot = ?")
-    .bind(JSON.stringify(report), Number(slot)).run();
-  return jsonResponse(report, 200, operatorBudgetHeaders());
-}
-
 export async function handleApiRequest(request: Request, env: RuntimeEnv) {
   const url = new URL(request.url);
-  if (url.pathname === "/api/release-comparison") {
-    try { return await comparisonTrial(request, env); }
-    catch { return jsonResponse({ available: false }, 503, operatorBudgetHeaders()); }
-  }
   if (url.pathname === "/api/forecast" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {

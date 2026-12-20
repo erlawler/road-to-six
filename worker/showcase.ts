@@ -36,7 +36,7 @@ export async function readShowcase(env: Env, state?: FootballState) {
   const now = Date.now(), matchup = getCurrentMatchup(football, now);
   const comparison = comparePlayerUsage(football.snapshot, now);
   const usage = matchup.status === "verified" ? comparison : {
-    ...comparison, status: "unavailable" as const, teams: [], leaders: [],
+    ...comparison, status: "unavailable" as const, matchup: null, teams: [], leaders: [],
     reasons: [matchup.reason ?? "Current matchup verification is unavailable."],
   };
   const [weather, runtime, prospective, daily] = await Promise.all([

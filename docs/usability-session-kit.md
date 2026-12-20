@@ -1,10 +1,10 @@
 # Five-session comprehension comparison protocol
 
-**Prepared:** September 7, 2026
+**Prepared September 7, 2026. Frozen materials added December 20, 2026.**
 **Research owner:** Eric Lawler
 **State:** PREPARED ONLY. No recruitment, sessions, consent collection, or human results have occurred.
 **Scope:** Five voluntary sessions, approximately 30 minutes each, if commissioned.
-**Build:** Exact candidate commit and stimulus source `[NEEDS INPUT]` before any session.
+**Source of stimuli** [The tested December 20 build](https://github.com/erlawler/road-to-six/commit/642e76ca44b6bdea162c6a454eaa982ff1283882), Sites v36, forecast `elo-market-v1.2.0`, prompt and contract 1.1.0, evaluator 1.1.1, [frozen NFL inputs](../app/data/pregame-first.json) and [Luna trials 0 and 4](../evals/live/2026-12-20-selection.json). Record the renderer commit separately when preparing a session.
 
 This prospective protocol does not reopen the completed July owner-approved synthetic showcase gate. It adds a way to obtain observed evidence for a new product decision. It does not authorize recruitment, external messages, paid calls, publication of participant material, analytics, or personal-data persistence.
 
@@ -47,6 +47,31 @@ Preassign order to reduce learning and scenario effects. With five people perfec
 | P03 | A, scenario 2 | B, scenario 1 |
 | P04 | B, scenario 2 | A, scenario 1 |
 | P05 | A, scenario 1 | B, scenario 2 |
+
+## Frozen task materials and answer key
+
+Generate the four neutral views locally with `node scripts/prepare-study.mjs > ../study.html` from the repository root when the parent directory is private. The [renderer](../scripts/prepare-study.mjs) checks the recorded receipts against the frozen forecast before producing HTML. The HTML needs no server, accounts, scripts or network. Open only the assigned room for the participant. Reload the file before each session. Use a separate timer and keep notes outside the repository.
+
+| Task | A, instant | B, recorded model selection | Calculation and explanation |
+| --- | --- | --- | --- |
+| 1. Prescott 50% | Birch | Cedar | 32.3% to 30.5%, down 1.8 percentage points. A nine-point football change has one-fifth of that effect with the market fixed. |
+| 2. Lamb 50% | Maple | Oak | 24.1% to 21.1%, down 3.0 percentage points. This task omits paired prices so there is no market weight. |
+
+The baseline, named assumption, model basis, warning and all available evidence are identical within each task. The third selected fact for A explains the basis. For B it cautions about sensitivity. The two tasks share one control change, but they differ in position and market availability. Retain order and task labels in the analysis. Do not claim a causal difference from five sessions.
+
+| Session | First room | Second room |
+| --- | --- | --- |
+| P01 | Birch | Oak |
+| P02 | Cedar | Maple |
+| P03 | Maple | Cedar |
+| P04 | Oak | Birch |
+| P05 | Birch | Oak |
+
+Blank scoring line for each room, to be copied into private notes only. Leave blank until a consented session.
+
+| Code | Room | Direction | Magnitude | Basis | Limitation | Hypothetical | Seconds | Prompts | Unsupported claim | Unprompted weight explanation |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | | | |
 
 ## Session flow
 

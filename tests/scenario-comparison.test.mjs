@@ -28,3 +28,8 @@ test("AI can select and order grounded context without altering any text", () =>
   assert.ok(footballOnly.some(({ id }) => id === "football_only"));
   assert.ok(!footballOnly.some(({ id }) => id === "market_weight"));
 });
+
+test("small offsets keep their sign without displaying negative zero", async () => {
+  const {formatPointChange} = await import("../lib/scenario-comparison.mjs");
+  assert.deepEqual([0,1e-14,-0.04,0.06,1.8,-1.8].map(formatPointChange),["0.0","0.0","-0.04","+0.06","+1.8","-1.8"]);
+});
