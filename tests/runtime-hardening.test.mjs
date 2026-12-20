@@ -169,7 +169,9 @@ function groundedAIResponse(requestBody, options = {}) {
     (item) => item.type === "function_call_output",
   );
   const contract = JSON.parse(toolOutput.output);
-  const explanation = {
+  const explanation = requestBody.text.format.name === "forecast_selection" ? {
+    comparisonEvidenceIds: ["baseline_change", "control_quarterback"],
+  } : {
     summary: options.summary
       ?? "The governed forecast remains an educational probability.",
     drivers: contract.forecast.drivers,
@@ -653,6 +655,13 @@ test("returns a validated AI reliability receipt and privacy-safe ledger row", a
     assert.equal(payload.reliability.inputTokens, 300);
     assert.equal(payload.reliability.outputTokens, 60);
     assert.equal(payload.reliability.estimatedCostUsd, 0.000107);
+    assert.equal(payload.reliability.promptVersion, "forecast-selection-prompt-v1.0.0");
+    assert.equal(payload.reliability.contractVersion, "forecast-selection-contract-v1.0.0");
+    assert.equal(payload.explanation.probability, payload.forecast.probability);
+    assert.equal(payload.explanation.sourceUpdatedAt, testGame.sourceUpdatedAt);
+    assert.deepEqual(payload.explanation.drivers, payload.forecast.drivers);
+    assert.deepEqual(payload.explanation.uncertainty, payload.forecast.uncertainty);
+    assert.deepEqual(payload.explanation.comparisonEvidenceIds, ["baseline_change", "control_quarterback"]);
     assert.equal(payload.reliability.forecastVersion, MODEL_VERSION);
     assert.equal(payload.reliability.sourceUpdatedAt, testGame.sourceUpdatedAt);
     assert.equal(aiCalls, 2);
@@ -704,7 +713,42 @@ test("both provider responses charge cache writes once and preserve holds on inc
   }
 });
 
-test("rejects a numeric string from the provider response", async () => {
+test("Luna accepts only grounded IDs and never retries a malformed answer", async t => {
+  const worker = await loadWorker("id-only-negative");
+  for (const extraOutput of [
+    {probability:0.5}, {summary:"Do something else"}, {sourceUpdatedAt:"yesterday"}, {drivers:[]},
+    {comparisonEvidenceIds:["control_quarterback"]}, {comparisonEvidenceIds:["baseline_change","baseline_change"]},
+    {comparisonEvidenceIds:["baseline_change","control_lamb"]}, {comparisonEvidenceIds:null},
+    {comparisonEvidenceIds:["baseline_change","control_quarterback","market_weight","sensitivity_limits"]},
+  ]) {
+    const d1 = createD1();
+    const calls = [];
+    const provider = t.mock.method(globalThis, "fetch", async (_url,init) => {
+      const body = JSON.parse(init.body);
+      calls.push(body);
+      return body.tools ? firstAIResponse() : groundedAIResponse(body, {extraOutput});
+    });
+    const response = await worker.fetch(forecastRequest(), { ...env, DB:d1.db, OPENAI_API_KEY:"fixture" }, ctx);
+    const result = await response.json();
+    assert.equal(result.explanation.mode, "deterministic");
+    assert.equal(result.reliability.fallbackReasonCode,"output_validation_failed");
+    assert.equal(result.accounting,"usage");
+    assert.equal(calls.length,2);
+    assert.ok(calls.every(body => body.store === false && body.model === "gpt-5.6-luna"));
+    assert.equal(calls[0].tool_choice.name, "get_forecast");
+    assert.equal(calls[1].max_output_tokens, 300);
+    const format = calls[1].text.format;
+    assert.equal(format.strict,true);
+    assert.equal(format.schema.additionalProperties,false);
+    assert.deepEqual(Object.keys(format.schema.properties),["comparisonEvidenceIds"]);
+    const tool = JSON.parse(calls[1].input.find(item => item.type === "function_call_output").output);
+    assert.deepEqual(format.schema.properties.comparisonEvidenceIds.items.enum,tool.comparisonEvidence.map(item=>item.id));
+    assert.deepEqual(result.forecast,tool.forecast);
+    provider.mock.restore();
+  }
+});
+
+test("the full contract rejects a numeric string from the provider response", async () => {
   const originalFetch = globalThis.fetch;
   const d1 = createD1();
   let aiCalls = 0;
@@ -729,7 +773,7 @@ test("rejects a numeric string from the provider response", async () => {
         ...env,
         DB: d1.db,
         OPENAI_API_KEY: "server-side-test-key",
-        OPENAI_MODEL: "gpt-5.6-luna",
+        OPENAI_MODEL: "gpt-5.6-terra",
       },
       ctx,
     );
@@ -739,7 +783,7 @@ test("rejects a numeric string from the provider response", async () => {
     assert.equal(payload.explanation.mode, "deterministic");
     assert.equal(payload.reliability.validationStatus, "failed");
     assert.equal(payload.reliability.fallbackReasonCode, "output_validation_failed");
-    assert.equal(payload.reliability.estimatedCostUsd, 0.000132);
+    assert.equal(payload.reliability.estimatedCostUsd, 0.001320);
     assert.equal(aiCalls, 2);
     assert.equal(d1.reconciliations.length, 1);
     assert.equal(d1.ledgerRows.length, 1);
@@ -748,7 +792,7 @@ test("rejects a numeric string from the provider response", async () => {
   }
 });
 
-test("replaces provider-authored betting language with canonical server copy", async (t) => {
+test("the full contract replaces provider-authored betting language with canonical server copy", async (t) => {
   const providerSummaries = [
     "Dallas is the side to support tonight.",
     "Dallas is the pick at -2.5.",
@@ -785,7 +829,7 @@ test("replaces provider-authored betting language with canonical server copy", a
             ...env,
             DB: d1.db,
             OPENAI_API_KEY: "server-side-test-key",
-            OPENAI_MODEL: "gpt-5.6-luna",
+            OPENAI_MODEL: "gpt-5.6-terra",
           },
           ctx,
         );

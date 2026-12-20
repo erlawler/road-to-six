@@ -260,7 +260,12 @@ test("server renders the Road to Six market lab", async () => {
   assert.match(html, /Review a decision/);
   assert.match(html, /When should an agent stop answering/);
   assert.match(html, /Human comprehension is still untested/);
-  assert.doesNotMatch(html, /release-comparison|RELEASE_COMPARISON_TOKEN/);
+  assert.match(html, /The free ranking found 8 of 8 target facts/);
+  assert.match(html, /Compare cost and speed across all three models/);
+  assert.match(html, /GPT-6 Luna/);
+  assert.ok(html.includes("$0.001088") && html.includes("$0.091939") && html.includes("$0.089243"));
+  for (const projection of ["$0.27","$0.40","$0.97","$21.35"]) assert.ok(html.includes(projection),projection);
+  assert.doesNotMatch(html, /release-comparison|RELEASE_COMPARISON_TOKEN|luna-qualification|LUNA_COMPARISON_TOKEN/);
   assert.match(html, /scorecard passed four of four AI and deterministic cases under the earlier contract/);
   assert.match(html, /Reset scenario/);
   assert.match(html, /Binary checks/);

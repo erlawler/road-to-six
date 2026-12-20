@@ -4,25 +4,29 @@
 
 **Show the two largest effects for free.** The original rule filled three slots in control order. It missed two large, opposing changes. I made the instant view use the same calculation as “Why?” when three or more assumptions change. The revised rule found both large changes. It was developed after inspecting these cases. The improvement measures a replay against an authored key. Human comprehension is open.
 
-[Replay all four cases](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results) · [Original scoring key](https://github.com/erlawler/road-to-six/blob/642e76ca44b6bdea162c6a454eaa982ff1283882/evals/selection-benchmark.mjs) · [Trial receipts](../evals/live/2026-12-20-selection.json)
+[Replay all four cases](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results) · [Original scoring key](https://github.com/erlawler/road-to-six/blob/642e76ca44b6bdea162c6a454eaa982ff1283882/evals/selection-benchmark.mjs) · [First eight receipts](../evals/live/2026-12-20-selection.json) · [Next eight receipts](../evals/live/2026-12-20-luna.json)
 
 | Path | Valid selections | Target facts | Fallbacks | Median elapsed | Estimated cost for 4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Instant ranking, retrospective | 4/4 | 8/8 | 0 | Under 1 ms locally | $0 |
 | Original order | 4/4 | 6/8 | 0 | Under 1 ms locally | $0 |
-| GPT-5.6 Luna | 4/4 | 5/8 | 0 | 6,280.5 ms | $0.003863 |
-| GPT-5.6 Sol | 4/4 | 5/8 | 0 | 4,158 ms | $0.085380 |
+| GPT-5.6 Luna, fact IDs only | 4/4 | 5/8 | 0 | 2,329 ms | $0.001088 |
+| GPT-6 Luna, full response | 4/4 | 5/8 | 0 | 4,317 ms | $0.001608 |
+| GPT-5.6 Luna, full response | 4/4 | 5/8 | 0 | 6,280.5 ms | $0.003863 |
+| GPT-5.6 Sol, full response | 4/4 | 5/8 | 0 | 4,158 ms | $0.085380 |
+
+**Keep GPT-5.6 Luna optional and shrink the answer.** All four paid options selected identical facts in every case. Having the model return only IDs reduced the estimated cost of these four Luna explanations by **71.8%**. This also kept the model from returning its own probability, player claims or free text. The server still requires the forecast tool, attaches its exact result and validates the assembled explanation. The smaller response passed every predeclared condition for adoption. GPT-6 Luna was cheaper than the old full response but cost more than the smaller GPT-5.6 Luna response. GPT-6 Luna was evaluated only with the full contract.
 
 Each path had to include the baseline change. The scoring key names the two other facts. Relevance is agreement with that key, independent of whether an answer passes validation.
 
-| Case | Original order | Both original models | Original order vs each model |
+| Case | Original order | All four paid options | Revised free selection |
 | --- | --- | --- | --- |
-| Quarterback | Prescott and market weight | Prescott and sensitivity limits | 2 vs 1 |
-| Offsetting effects | Defense and opposing player | Defense and opposing player | 2 vs 2 |
-| Missing prices | Lamb and football-only basis | Lamb and sensitivity limits | 2 vs 1 |
-| Crowded | Lamb and Pickens | Defense and sensitivity limits | 0 vs 1 |
+| Quarterback | Prescott and market weight | Prescott and sensitivity limits | Prescott and market weight |
+| Offsetting effects | Defense and opposing player | Defense and opposing player | Defense and opposing player |
+| Missing prices | Lamb and football-only basis | Lamb and sensitivity limits | Lamb and football-only basis |
+| Crowded | Lamb and Pickens | Defense and sensitivity limits | Opposing player and defense |
 
-Four different cases with one run per model cannot establish a stable model ordering. The 20% football weight, missing market data and all changed assumptions stay outside the ranking step as well. Caution about player effects can be worthwhile even when the authored key favors another fact. The [human comparison](usability-session-kit.md) is still open.
+Four different cases with one run per configuration cannot establish a stable model ordering. The 20% football weight, missing market data and all changed assumptions stay outside the ranking step as well. Caution about player effects can be worthwhile even when the authored key favors another fact. The [human comparison](usability-session-kit.md) is still open.
 
 ## Why the free rule has a limit
 
@@ -43,6 +47,19 @@ Run `npm run eval:selection` to rescore the saved trial IDs, prices, token count
 
 Worker timing spans the two-stage provider flow including the mandatory `get_forecast` tool and validation. It excludes browser render time. The [instant ranking measurement](../evals/live/2026-12-20-instant.json) is the median of four per-case means over 10,000 selections each on Node 22.19. The [original timing](../evals/live/2026-12-20-local.json) is preserved. Run `node scripts/score-selection.mjs --time-local` to time that step again. The local timer excludes fact assembly and network work. These timings do not measure user time saved.
 
+## What an explanation costs
+
+| Configuration | Input tokens | Output tokens | Estimated cost per 1,000 |
+| --- | ---: | ---: | ---: |
+| GPT-5.6 Luna, fact IDs only | 3,520 | 319 | $0.27 |
+| GPT-6 Luna, full response | 4,236 | 2,365 | $0.40 |
+| GPT-5.6 Luna, full response | 4,236 | 2,512 | $0.97 |
+| GPT-5.6 Sol, full response | 4,236 | 2,140 | $21.35 |
+
+The token columns cover four runs each. Multiply each configuration's four-run estimate by 250 for the same mix of 1,000 explanations. Savings on the smaller Luna response equal ($0.003863 minus $0.001088) divided by $0.003863. Median elapsed time fell from 6.28 to 2.33 seconds in this sample. The four paid options each required two provider calls per case. No trial reported a cache read, write or fallback. Projected savings of about $0.69 per 1,000 optional requests are small at low usage. This comparison cannot predict production latency or traffic.
+
+The [follow-up protocol](https://github.com/erlawler/road-to-six/blob/6ec3dd3d247e4da231955d7df9527f8aed65e7db/docs/selection-comparison.md#follow-up-protocol-fixed-before-the-second-run) and scoring criteria were committed before running [Sites v39](https://github.com/erlawler/road-to-six/pull/43). Trials ran from 23:33:03 to 23:33:34 UTC on December 20. The original tool flow used prompt and contract 1.1.0. The IDs-only variant used selection prompt and contract 1.0.0. Both used evaluator 1.1.1. The second run added **$0.002696**. The total across all 16 trials is **$0.091939** using the corrected, rounded estimates.
+
 ## Cost correction
 
 The [immutable receipts](../evals/live/2026-12-20-selection.json) recorded **$0.063607**. The original estimate priced Sol at $4 for input and $20 for output per million tokens. Repricing the same 4,236 Sol input and 2,140 output tokens at $5 and $30 gives **$0.085380** for Sol. Luna used 4,236 input and 2,512 output tokens. The combined estimate is $0.0892416 before rounding, or **$0.089243** after rounding up each trial to a microdollar. This adds $0.025636 to the amount counted toward the cutoff. No trial had uncertain usage.
@@ -62,7 +79,7 @@ Subtract reads and writes from input before pricing ordinary tokens. Price [cach
 
 The decision is whether any paid selector earns a default position. Keep the instant rules as the default unless a paid path passes all grounding checks, improves relevance, stays within budget and subsequently improves comprehension in the [human study](usability-session-kit.md). Human testing remains open.
 
-All three paths use the same [frozen Week 15 inputs](../app/data/pregame-first.json), forecast code and permissible fact IDs. The no-market scenario removes the two prices. These are historical sensitivity exercises even if the game has started. A trial never changes a forecast. The [scoring key](../evals/selection-benchmark.mjs) is outside the prompt.
+All paths use the same [frozen Week 15 inputs](../app/data/pregame-first.json), forecast code and permissible fact IDs. The no-market scenario removes the two prices. These are historical sensitivity exercises even if the game has started. A trial never changes a forecast. The [scoring key](../evals/selection-benchmark.mjs) is outside the prompt.
 
 | Condition | Changed participation | Two relevance targets besides the required baseline |
 | --- | --- | --- |
@@ -75,14 +92,8 @@ Score one point for each target in a valid selection. No credit for invalid outp
 
 ## Controls
 
-The original local default took the first three available IDs. A single run per case and model uses the existing two-step forecast tool, contract validation, rate limit, timeouts and monthly budget. Luna and Sol each have four immutable slots, alternating by case. No user text or model choice is accepted. The one-time route used a separate expiring server secret. Atomic slot claims prevented a duplicate from spending again. The secret was removed after reconciliation and the qualification handler is retired in this revision.
+The original local rule took the first three IDs. For the two live comparisons, use the same four inputs, relevance key and required forecast tool. Accept only valid evidence. Reject extra fields on the IDs-only path. The server retains the source, drivers, limitations, forecast and canonical language. Invalid, duplicate and missing facts receive no credit. An uncertain response retains the conservative reservation.
 
-Maximum reservations at the original rates totaled $0.32 across eight slots. An uncertain response retains the full reservation. Provider price changes and invoice adjustments remain outside the app estimate. The table stores a fixed slot and a bounded receipt without raw model text. This traffic counts toward the shared budget but stays out of the visitor metrics.
+Each batch had eight immutable slots, a separate temporary secret, a fixed expiry and atomic single-use claims. The first reserved up to $0.32 under the original rates. The second could reserve at most $0.20. Both counted toward the same monthly cutoff and stayed out of visitor analytics. The final Worker contains neither trial handler. The checked-in records contain bounded facts, version and usage metadata. They omit raw provider text.
 
-A single trial per cell is a feasibility check. Use elapsed time and totals, never infer p95 from four runs or select a winner on speed alone. Compare the two remote paths with the local cost of zero. Report failed calls and fallback explicitly. Never substitute the historical July scorecard for this comparison.
-
-## Follow-up protocol fixed before the second run
-
-Use the same four inputs, scoring key and mandatory forecast tool. Compare GPT-6 Luna on the original contract with a smaller GPT-5.6 Luna response containing only evidence IDs. The latter uses the tool result directly for the forecast, supporting details and uncertainty. Reject extra fields, missing baseline, unknown or duplicate IDs. Apply the full output validation to the assembled explanation. The new eight slots reserve at most $0.20 in total, use separate temporary authorization and cannot run twice. Neither variant is available through a visitor request.
-
-Keep the free ranking first. Retain the existing optional model. A shorter response can replace the existing response only if every case passes, it loses no target facts in any individual scenario, it reduces estimated cost and the safety checks pass. A change of model would need broader evidence at meaningful volume.
+The decision rule for changing the response was fixed before the second run. Every case had to pass, keep at least as many target facts individually, reduce total estimated cost and pass the safety checks. The free default remains in place. A broader model change would need evidence at meaningful volume. Keep the [human comparison](usability-session-kit.md) open. Its original stimuli are frozen separately so the free replay cannot silently change the study.

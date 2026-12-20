@@ -13,7 +13,7 @@ The instant answer is the default. Optional AI selects approved facts. It cannot
 | --- | --- |
 | [544 historical games](docs/model-card.md) | The blended Brier score was 0.2068 versus 0.2205 for football and 0.2059 for the market. Lower is better. I kept the market baseline visible and started a [pregame record](docs/prospective-forecast.md). |
 | [Five simulated personas](docs/showcase-case-study.md) | Both views reached the rubric ceiling. An audit found the weight missing in 57 multi-control combinations. I moved it out of the ranked facts. Human comprehension remains unmeasured. |
-| [Selector comparison](docs/selection-comparison.md) | All eight live responses preserved the calculation. The free ranking found 8 of 8 target facts on replay, up from 6. Both paid models found 5. [Replay the decisions](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). |
+| [Selector comparison](docs/selection-comparison.md) | The free ranking found 8 of 8 target facts on replay, up from 6. I tested three models and four configurations. All 16 responses preserved the forecast. Asking Luna for fact IDs alone cut its estimated cost by 72% on the same four cases. [Replay the decisions](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). |
 | [Agent evaluation](docs/mcp-agent-evaluation.md) | Twelve guided reads around kickoff exposed five unavailable responses that retained a game. I cleared that field and tested 48 offline calls across eight states. |
 | [Conversational scenarios](https://road-to-six-erl.erlrickylre.chatgpt.site/#ask-scenario) | Try “Dak 50% and Lamb 80%”, then “Why?” and “Compare without market”. A local parser calls the same forecast code. No question text leaves the device. |
 
@@ -128,7 +128,7 @@ The architecture keeps credentials and vendor calls server-side. It also keeps t
 
 I limited the model to one decision. Which supplied facts help explain this change?
 
-- **AI integration is inspectable:** The deployed version demonstrates required tool calling and exact evidence reproduction. Its summary and disclaimer are application templates; improved human comprehension has not been established.
+- **AI integration is inspectable:** The optional Luna response contains fact IDs. The app attaches the verified tool result and supplies all displayed text. Human comprehension remains unmeasured.
 - **AI does not calculate:** The versioned probability function owns the number.
 - **AI is grounded:** The server supplies a bounded scenario, model result, and cited evidence.
 - **AI is evaluated:** The response must preserve probability, model version, source time, required evidence, and uncertainty.

@@ -5,8 +5,10 @@ import { selectionCases, selectionInput } from "../evals/selection-benchmark.mjs
 import { selectionReport } from "../evals/selection-report.mjs";
 import receipts from "../evals/live/2026-12-20-selection.json" with { type:"json" };
 
-const target = new URL("../app/data/selection-report.json", import.meta.url);
 import original from "../evals/live/2026-12-20-local.json" with { type:"json" };
+import followup from "../evals/live/2026-12-20-luna.json" with { type:"json" };
+
+const target = new URL("../app/data/selection-report.json", import.meta.url);
 const timing = new URL("../evals/live/2026-12-20-instant.json", import.meta.url);
 if (process.argv.includes("--time-local")) {
   const loops = 10000;
@@ -26,7 +28,7 @@ if (process.argv.includes("--time-local")) {
   else console.log(measured);
 }
 const {localMs} = JSON.parse(await readFile(timing));
-const report = selectionReport(receipts, original.localMs, localMs);
+const report = selectionReport([...receipts, ...followup], original.localMs, localMs);
 if (process.argv.includes("--write")) await writeFile(target, JSON.stringify(report,null,2)+"\n");
 else deepStrictEqual(report, JSON.parse(await readFile(target)));
 console.table(report.paths);

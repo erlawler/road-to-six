@@ -1,6 +1,16 @@
 # Road to Six release record
 
-## December 20, 2026 | Free ranking and cost controls
+## December 20, 2026 | Lower-cost optional explanations
+
+**Keep the free ranking first.** All 16 paid trials preserved the calculated forecast. Four paid configurations selected the same five of eight target facts. The free rule selected six and the revised ranking selected eight on replay. The revised rule was developed after reviewing those examples. No human outcome is inferred.
+
+- [Replay all four scenarios](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). Expand the costs to compare the three models, including the original and shorter GPT-5.6 Luna responses.
+- [Review the eight follow-up trials](evals/live/2026-12-20-luna.json). Returning only fact IDs cut the estimated cost of four Luna explanations from $0.003863 to $0.001088, down 71.8%. Median elapsed time went from 6.28 to 2.33 seconds. Each option ran once per case. These are sample results.
+- The first eight trials cost an estimated $0.089243 at corrected rates. The next eight added $0.002696. All 16 totaled **$0.091939** after per-trial rounding. [Calculation, limits and sources](docs/selection-comparison.md).
+- The mandatory forecast tool stays in place. GPT-5.6 Luna uses a strict IDs-only response, with a 300-token limit on each step. The server supplies the original forecast, drivers, uncertainty, timestamp, summary and disclaimer. Invalid selections fall back locally. GPT-6 Luna remains evaluation only.
+- Both one-time comparison routes are absent from the final Worker. The shared budget and visitor access are unchanged. To revert the smaller response, restore the full GPT-5.6 Luna contract with the corrected prices, current accounting fields and both trial handlers disabled. Preserve the stored ledger and trial receipts.
+
+### Free ranking and cost controls
 
 - The instant view highlights the two largest individual effects for crowded scenarios. It keeps control order when a probability limit makes the order unreliable. Across [73,728 scenario variations](docs/selection-comparison.md), the displayed changes matched or improved the original sensitivity coverage.
 - Unchanged scenarios skip model, odds and reservation work on the server. GPT-5.6 Luna remains optional. No forecast weights, data sources or access levels changed.
@@ -44,10 +54,12 @@ GitHub and Sites use separate commit histories. The release check compares track
 | Empty-body handling | [#40](https://github.com/erlawler/road-to-six/pull/40), `642e76c` | v36, `adf60db3` | Tree `640bcc99`. Deployment succeeded at 21:25 UTC. Eight fixed trials reconciled. Temporary secret removed from configuration. |
 | Scenario explorer, final report and retirement of the one-time route | [#41](https://github.com/erlawler/road-to-six/pull/41), `b576e9b` | v37, `38973b19` | Tree `fd7fd5da`. Deployment succeeded at 21:48 UTC. All 307 tests passed. The public home and dashboard returned 200, the retired handler 404. |
 | Direct evidence links and pregame storage | [Verification in #42](https://github.com/erlawler/road-to-six/pull/42) | See the linked deployment record | The new empty table is provisioned with the app, preserving any existing observations. Incoming links realign once when evidence loads unless the reader interacts. |
+| Free ranking, cost correction and follow-up trials | [#43](https://github.com/erlawler/road-to-six/pull/43), `6ec3dd3` | v39, `c65d0713` | Tree `2b29acf6`. Deployment succeeded at 23:32 UTC. All 325 tests passed. The original eight receipts stayed intact and all eight new trials reconciled. |
+| Optional IDs-only selection and trial retirement | [Release verification](https://github.com/erlawler/road-to-six/pulls?q=is%3Apr+head%3Acodex%2Fluna-results-2026-12-20) | See the merged release record | The release record compares the Git trees and checks public status, model comparison, trial retirement and the projected costs. |
 
 The six v37 readbacks at 21:48 UTC returned the expected pending-final state. No residual game object remained in any of the five blocked responses. The dashboard kept the frozen pregame observation separate from newly captured games. Mobile review identified a layout shift while runtime evidence loaded. The follow-up above covers that finding and the previously uninitialized observation store.
 
-The model stays `elo-market-v1.2.0`. Prompt and contract are 1.1.0, evaluator 1.1.1. The application cutoff stays at $9.50 against the $10 monthly budget. Owner-only updater and budget controls remain separate. No additional access, telemetry or schedule is needed.
+The forecast model stays `elo-market-v1.2.0`. GPT-5.6 Luna uses selection prompt and contract 1.0.0. The full response prompt and contract stay at 1.1.0. Both use evaluator 1.1.1. The application cutoff stays at $9.50 against the $10 monthly budget. Owner-only updater and budget controls remain separate. No additional access, telemetry or schedule is needed.
 
 For local validation, use Node 22.19 or newer with `npm ci`. Run `npm run typecheck`, `npm run lint`, `npm run data:validate`, `npm run eval`, `npm run eval:selection`, `npm test`, `npm run eval:agent`, `npm run build` and `npm audit --audit-level=high`. The test command builds the Worker. The agent check expects this build. The paid experiment cannot be rerun via the retired route.
 
