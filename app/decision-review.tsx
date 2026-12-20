@@ -50,7 +50,7 @@ export function DecisionReview({ benchmark, canExplore }: { benchmark: Benchmark
           <span>Market alone <b>{benchmark.marketBaselineBrier.toFixed(3)}</b></span>
         </p>
         <p>The blend trailed the market in the 2024 to 2025 backtest. Historical quotes lack exact timestamps. So I tested a narrower question: does changing which facts appear help explain the result?</p>
-        <p><a className="six-study-link" href="#selection-results">Compare the rules with two live models</a></p>
+        <p><a className="six-study-link" href="#selection-results">Compare the free ranking with three models</a></p>
         <p><a className="six-study-link" href="#synthetic-research">See the synthetic research case study</a></p>
       </div>
       <div className="six-check">

@@ -60,6 +60,11 @@ export const APPROVED_OPENAI_MODELS: ReadonlyArray<ApprovedOpenAIModel>;
 export const AI_VALIDATION_STATUSES: ReadonlyArray<AIValidationStatus>;
 export const AI_FALLBACK_REASON_CODES: ReadonlyArray<AIFallbackReasonCode>;
 export function isApprovedOpenAIModel(model: unknown): model is ApprovedOpenAIModel;
+export function runtimeContract(model: string): {
+  selectionOnly: boolean;
+  promptVersion: string;
+  contractVersion: string;
+};
 
 export type ForecastExplanationGame = {
   week: number;

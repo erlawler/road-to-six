@@ -1,6 +1,6 @@
 # Runtime AI Evaluation
 
-The [December comparison](selection-comparison.md) records eight live model runs. The [agent evaluation](mcp-agent-evaluation.md) records 12 guided calls and 48 offline requests. The [release record](../RELEASE_NOTES.md) identifies the builds.
+The [December comparison](selection-comparison.md) records 16 live trials across three models and four response configurations. The [agent evaluation](mcp-agent-evaluation.md) records 12 guided calls and 48 offline requests. The [release record](../RELEASE_NOTES.md) identifies the builds.
 
 ## Decision
 
@@ -10,7 +10,11 @@ The evaluation is intentionally local, deterministic, and free to run. It makes 
 
 ## December 2026 contract
 
-The December qualification build uses forecast model `elo-market-v1.2.0`, prompt and contract version `1.1.0`, and evaluation version `1.1.1`. This patch requires one decimal in deterministic fallback summaries, without rounding the numeric contract. The suite retains an eighth criterion for bounded selection of comparison evidence. AI must select 1 to 3 distinct approved IDs, including the baseline-change fact, and cannot invent new factual text. Invalid, missing, duplicate, irrelevant, or excessive selections must fail closed.
+The December release uses forecast model `elo-market-v1.2.0` and evaluator `1.1.1`. The optional GPT-5.6 Luna path uses `forecast-selection-prompt-v1.0.0` and `forecast-selection-contract-v1.0.0`. After the required `get_forecast` call, its only allowed output field is `comparisonEvidenceIds`. Code attaches the exact probability, version, source, drivers and uncertainty from that tool call. Only the app supplies visible text. Extra fields and invalid IDs cause a local fallback without a retry. The original full response contract remains version 1.1.0 for the other approved GPT-5.6 options.
+
+The server-side [regression tests](../tests/runtime-hardening.test.mjs) check both formats and the no-call path. The [live scorecard](../scripts/run-live-ai-scorecard.mjs) now requires the unchanged baseline to be deterministic and free. The other three live scenarios still require validated AI responses. The scorecard makes paid calls when explicitly run.
+
+The evaluator requires one decimal in deterministic fallback summaries, without rounding the numeric contract. The suite retains an eighth criterion for bounded selection of comparison evidence. AI must select 1 to 3 distinct approved IDs, including the baseline-change fact, and cannot invent new factual text. Invalid, missing, duplicate, irrelevant, or excessive selections must fail closed.
 
 The December suite contains 17 cases, 2 positive and 15 adversarial, evaluated across 8 criteria for 136 binary checks. Run `npm run eval` against the current source. The [September review](flagship-candidate-2026-09-07.md) predates this display contract. These checks establish contract behavior, not measured user comprehension or live provider readiness.
 

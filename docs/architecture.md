@@ -74,11 +74,11 @@ flowchart LR
 2. The free odds adapter acquires an atomic D1 refresh lease, then refreshes current markets through a six-hour shared cache.
 3. The visitor selects a game, reviews the opponent's four highest current-season PPR producers on its active roster, and changes Cowboys or opponent scenario assumptions without signing in.
 4. The feature builder calculates football-only probability and blends it with the median of each sportsbook's independently vig-adjusted Dallas probability. Median moneylines, spread, total, and line status remain visible market context without being double counted.
-5. The server enforces the anonymous request window, payload limits, and monthly AI budget before making a provider call.
+5. The server validates the input and skips paid work when all facts fit. It enforces the anonymous request window and monthly AI cutoff for eligible requests.
 6. The Runtime AI calls the versioned probability function as a required tool.
 7. The function returns the calculated probability, confidence band, and model version.
-8. The AI returns structured drivers, evidence references, and uncertainty while preserving the function result.
-9. The server replaces the model summary and disclaimer with canonical product copy, exposes only validated fields, and records bounded operational evidence after a budget reservation.
+8. GPT-5.6 Luna selects one to three evidence IDs, including the baseline. The server supplies drivers, uncertainty, source timestamp, version and exact probability from the same tool result.
+9. The server supplies the summary and disclaimer, validates the assembled explanation and records bounded operational evidence after a budget reservation.
 10. If validation or the AI call fails, the server returns the probability with a deterministic explanation and a reason code.
 
 ## Trust boundaries
@@ -182,7 +182,7 @@ NWS requests use a descriptive User-Agent, exact HTTPS host/path allowlists, no 
 
 A successful owner refresh can append the first eligible observation to `pregame_baselines` under its game ID. Visitor reads never record predictions. See the [scoring policy](prospective-forecast.md). The seven-day view groups admitted explanation requests by UTC date and withholds p95 below 30 records per day. The operator budget endpoint adds daily estimates and cost per validated answer after authorization. Public daily records contain counts and latency only. Visitor runs exclude qualification traffic.
 
-The completed [selection comparison](selection-comparison.md) used eight one-use D1 slots. Its short-lived server credential has been removed. This revision retires the route. The dashboard uses a checked-in report derived from approved fact IDs, forecast inputs, latency and token counts. Trial traffic counted against the same budget and stayed out of visitor analytics.
+The completed [selection comparison](selection-comparison.md) used two batches of eight one-use D1 slots. Both temporary credentials were removed from configuration. This revision retires the second route. The dashboard uses a checked-in report derived from approved fact IDs, forecast inputs, latency and token counts. Trial traffic counted against the same budget and stayed out of visitor analytics.
 
 The [local question parser](../lib/scenario-query.mjs) accepts one or more participation changes, explanations, a football-only comparison and reset. Each clause must be valid before any control changes. The browser sends no question text. It uses the selected game when available or a separate frozen practice record. The explanation reruns each changed control in isolation with the same baseline. The sum can differ if a bound is hit.
 

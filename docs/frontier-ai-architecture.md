@@ -4,7 +4,7 @@
 
 Road to Six demonstrates a production-minded AI pattern: deterministic software calculates the forecast, and runtime AI explains that result under an enforceable contract. The model cannot invent or change the probability. The application also remains useful when the AI provider, market-data provider, or monthly AI budget is unavailable.
 
-The [December comparison](selection-comparison.md) found that neither paid model exceeded the local rule on the four-case relevance key. Instant evidence remains the default. The [agent evaluation](mcp-agent-evaluation.md) covers a separate question about stopping when a matchup is unavailable. The [human protocol](usability-session-kit.md) remains open. See the [release record](../RELEASE_NOTES.md) for deployed versions.
+The [December comparison](selection-comparison.md) found that all four paid options selected the same five of eight target facts. GPT-5.6 Luna now returns only fact IDs. Its estimate fell by 72% on this sample. The free ranking remains the default. The [agent evaluation](mcp-agent-evaluation.md) covers a separate question about stopping when a matchup is unavailable. The [human protocol](usability-session-kit.md) remains open. See the [release record](../RELEASE_NOTES.md) for deployed versions.
 
 ## Cross-provider applicability
 
@@ -78,16 +78,21 @@ sequenceDiagram
     UI->>Fn: Calculate immediate local forecast
     User->>UI: Request grounded explanation
     UI->>API: Send game ID and bounded controls
+    API->>API: Check input, matchup, freshness and available facts
+    break All three facts fit
+        API-->>UI: Return the free calculation without any model call
+    end
+    API->>Limit: Consume shared anonymous request capacity
     API->>Cache: Resolve trusted market evidence
     API->>Fn: Recalculate authoritative forecast
-    API->>Limit: Consume shared anonymous request capacity
     API->>Ledger: Reserve estimated request cost
 
     alt AI is configured and request and budget capacity are available
         API->>AI: Require get_forecast tool call
         AI-->>API: Request forecast tool output
-        API->>AI: Return exact forecast and request structured explanation
-        AI-->>API: Return drivers, evidence, and uncertainty
+        API->>AI: Return exact forecast and request approved fact IDs
+        AI-->>API: Return only selected IDs for GPT-5.6 Luna
+        API->>API: Validate IDs and attach the original forecast, evidence and uncertainty
         API->>API: Validate probability, version, timestamp, schema, and policy
         API->>Ledger: Reconcile token usage
         API-->>UI: Return forecast, validated explanation, and reliability receipt
@@ -100,11 +105,11 @@ sequenceDiagram
 
 | Concern | Deterministic application | Runtime AI |
 |---|---|---|
-| Win probability | Calculates football-only and market-aware probabilities with `elo-market-v1.2.0`. | Must reproduce the returned probability unchanged. |
-| Market signal | Removes vig within each sportsbook and uses the median sportsbook probability. | Explains the relationship between the model and market evidence. |
+| Win probability | Calculates football-only and market-aware probabilities with `elo-market-v1.2.0`. | Must call the forecast tool. The Luna selection response cannot contain a probability. |
+| Market signal | Removes vig within each sportsbook and uses the median sportsbook probability. | May select a supplied fact about market weighting. |
 | Scenario effects | Applies documented participation adjustments for Cowboys and opponent signals. | The model may select and order one to three approved evidence IDs. The application renders canonical fact cards and retains the deterministic factual contract. |
-| Evidence | Selects the source snapshot, trusted market record, model version, and timestamp. | Names evidence supplied by the application. |
-| Uncertainty | Returns an illustrative bounded range and explicit limitations. | Explains uncertainty and missing context. |
+| Evidence | Selects the source snapshot, trusted market record, model version, and timestamp. | Selects IDs from the available evidence only. |
+| Uncertainty | Returns an illustrative bounded range and explicit limitations. | May select an approved limitation. The app always shows its own uncertainty. |
 | Responsible use | Blocks client market overrides and prohibits betting actions in the product contract. | Must not recommend a bet, stake, payout, sportsbook, or action. |
 | Failure behavior | Always retains a deterministic forecast and explanation. | Is optional and can fail without blocking the core job. |
 
@@ -116,7 +121,7 @@ sequenceDiagram
 | Source snapshot to product | Normalized schedule, roster, player, rating, backtest, source, and freshness fields | The snapshot is versioned in source control and rebuilt through a dedicated script from approved source files. |
 | The Odds API to application | Current NFL moneyline, spread, and total records | The server keeps the key secret, coordinates edge workers through an atomic D1 lease, normalizes Dallas events, removes vig by sportsbook, and caches results for six hours. |
 | Application to OpenAI | A bounded scenario prompt and the authoritative forecast tool result | No user profile, wagering history, raw vendor payload, or free-text user content is sent. Requests set `store: false` and use an eight-second timeout. |
-| OpenAI to application | Structured explanation fields | The server checks exact probability, model version, source timestamp, required evidence, uncertainty, and prohibited betting language before display. |
+| OpenAI to application | Evidence IDs only for GPT-5.6 Luna. Other approved models use the full response schema. | The server checks exact probability, model version, source timestamp, required evidence, uncertainty, and prohibited betting language before display. |
 | Worker to D1 | Normalized odds cache, aggregate monthly AI usage, shared request-window counts, and bounded AI-run metadata | No account, identity, scenario history, prompt, raw vendor payload, or wagering data is stored. |
 
 ## Reliability and cost controls
@@ -128,7 +133,7 @@ sequenceDiagram
 5. Only explicitly priced GPT-5.6 model configurations may reach the provider. Unsupported configuration serves the deterministic fallback.
 6. The AI path reserves cost in D1 before a provider call and reconciles actual token usage after success.
 7. The application limit cannot exceed $9.50, leaving a $0.50 margin beneath the separately configured $10 OpenAI project maximum.
-8. Input context and output tokens are bounded. Historical v16 limited the two responses to 300 and 500 output tokens. The December build allows 300 and 1,200 so the expanded exact-evidence contract can fit, and derives the conservative reservation from both configured limits. Luna retains its $0.025 minimum reservation; Terra reserves $0.0305 and Sol or the GPT-5.6 alias reserves $0.055 under the existing input allowance.
+8. Input context and output tokens are bounded. Historical v16 limited the two responses to 300 and 500 output tokens. The optional GPT-5.6 Luna flow allows 300 tokens per response. Other approved models retain limits of 300 and 1,200. The conservative reservation still assumes both full output limits and 5,000 input tokens with the standard cache-write margin. Luna retains its $0.025 minimum. Terra reserves $0.0305. Sol and the GPT-5.6 alias reserve $0.07625 at the [December 20 rates](selection-comparison.md#cost-correction).
 9. Failed AI calls and missing or invalid provider usage retain the conservative reservation instead of understating possible spend.
 10. Missing credentials, unsupported models, exhausted request capacity, exhausted budget, provider timeout, malformed output, policy failure, or quota failure all return the deterministic explanation or a bounded rejection with a reason code.
 11. Only post-reservation AI outcomes record bounded operational metadata for model, version, validation, latency, tokens, estimated cost, source freshness, and fallback reason.

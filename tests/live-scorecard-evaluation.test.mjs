@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { AI_CONTRACT_VERSION, AI_EVAL_VERSION, AI_PROMPT_VERSION } from "../lib/ai-contract.mjs";
+import { SELECTION_CONTRACT_VERSION, AI_EVAL_VERSION, SELECTION_PROMPT_VERSION } from "../lib/ai-contract.mjs";
 import { estimateTokenCostMicros } from "../lib/ai-budget.mjs";
 import { calculateForecast, deterministicExplanation } from "../lib/forecast.mjs";
 import { scoreRuntimeResponse } from "../lib/live-scorecard-evaluation.mjs";
@@ -18,7 +18,7 @@ const data = {
   marketEvidence: { source: "Bundled nflverse market snapshot", retrievedAt: game.sourceUpdatedAt },
   reliability: {
     mode: "ai", requestId: "synthetic-scorecard-test", validationStatus: "passed", fallbackReasonCode: null,
-    model: expectedModel, promptVersion: AI_PROMPT_VERSION, contractVersion: AI_CONTRACT_VERSION,
+    model: expectedModel, promptVersion: SELECTION_PROMPT_VERSION, contractVersion: SELECTION_CONTRACT_VERSION,
     evalVersion: AI_EVAL_VERSION, forecastVersion: forecast.modelVersion, sourceUpdatedAt: game.sourceUpdatedAt,
     latencyMs: 1000, inputTokens: 100, outputTokens: 50,
     estimatedCostUsd: estimateTokenCostMicros({ model: expectedModel, inputTokens: 100, outputTokens: 50 }) / 1_000_000,
