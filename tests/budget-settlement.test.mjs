@@ -40,9 +40,9 @@ test("the real reservation SQL counts adjustments and reserves, then settles onl
   const provider = t.mock.method(globalThis,"fetch",async (_,init)=>{
     const body=JSON.parse(init.body);
     const usage={input_tokens:100,output_tokens:30};
-    if (body.tools) return Response.json({usage,output:[{type:"function_call",name:"get_forecast",call_id:"fixture",arguments:"{}"}]});
+    if (body.tools) return Response.json({status:"completed",usage,output:[{type:"function_call",name:"get_forecast",call_id:"fixture",arguments:"{}"}]});
     const answer=JSON.stringify({comparisonEvidenceIds:["baseline_change","control_quarterback"]});
-    return Response.json({usage,output:[{type:"message",content:[{type:"output_text",text:answer}]}]});
+    return Response.json({status:"completed",usage,output:[{type:"message",content:[{type:"output_text",text:answer}]}]});
   });
   assert.equal((await run()).reliability.fallbackReasonCode,"budget_exhausted");
   assert.equal(provider.mock.callCount(),0);

@@ -148,6 +148,7 @@ test("unchanged and omitted controls cannot spend, reserve, throttle or refresh 
 
 function firstAIResponse(options = {}) {
   const payload = {
+    status: "completed",
     output: options.output ?? [{
       type: "function_call",
       call_id: "forecast-call-1",
@@ -185,6 +186,7 @@ function groundedAIResponse(requestBody, options = {}) {
   };
   if (options.extraOutput) Object.assign(explanation, options.extraOutput);
   const payload = {
+    status: "completed",
     output: [{
       type: "message",
       content: [{
@@ -1496,4 +1498,43 @@ test("the AI adapter refuses credential redirects and marks retained budget as a
   assert.equal(result.reliability.fallbackReasonCode, "provider_http_error");
   assert.equal(result.accounting, "reserve");
   assert.equal(result.explanation.mode, "deterministic");
+});
+
+test("compact responses must finish both calls and return exactly one usable selection without retries", async t => {
+  const worker = await loadWorker("compact-envelope");
+  const capped = {status:"incomplete", incomplete_details:{reason:"max_output_tokens"}};
+  const refuse = {type:"message",content:[{type:"refusal",refusal:"hidden refusal"}]};
+  for (const [phase,patch,reason] of [
+    [1,capped,"output_limit_reached"], [2,capped,"output_limit_reached"],
+    [1,{status:"in_progress"},"output_incomplete"],[2,{status:undefined},"output_incomplete"],
+    [2,{status:"failed",error:{code:"hidden"}},"output_incomplete"],
+    [2,{incomplete_details:{reason:"content_filter"}},"output_incomplete"],
+    [1,{output:[refuse]},"output_refused"],[2,{output:[refuse]},"output_refused"],
+    [2,{output:[]},"output_parse_failed"],[2,{bad:"twice"},"output_validation_failed"],
+    [2,{bad:"unfinished"},"output_incomplete"],[2,{bad:"partial"},"output_parse_failed"],
+  ]) {
+    const d1 = createD1();
+    const fn = t.mock.method(globalThis,"fetch",async (_url,init)=>{
+      const body = JSON.parse(init.body);
+      const n = body.tools ? 1 : 2;
+      const result = await (body.tools ? firstAIResponse() : groundedAIResponse(body)).json();
+      if (phase === n) {
+        if (patch.bad === "twice") result.output.push(result.output[0]);
+        else if (patch.bad === "unfinished") result.output[0].status = "incomplete";
+        else if (patch.bad === "partial") result.output[0].content[0].text = '{"comparisonEvidenceIds":[';
+        else Object.assign(result,patch);
+      }
+      return Response.json(result);
+    });
+    const result = await (await worker.fetch(forecastRequest(),{...env,DB:d1.db,OPENAI_API_KEY:"fixture"},ctx)).json();
+    assert.equal(fn.mock.callCount(),phase);
+    assert.equal(result.reliability.fallbackReasonCode,reason);
+    assert.equal(result.explanation.mode,"deterministic");
+    assert.equal(result.reliability.outputTokens,phase===1?20:60);
+    assert.equal(result.accounting,"usage");
+    assert.equal(d1.reconciliations.length,1);
+    assert.equal(d1.ledgerRows.length,1);
+    assert.ok(!JSON.stringify([result,d1.ledgerRows]).includes("hidden"));
+    fn.mock.restore();
+  }
 });
