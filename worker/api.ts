@@ -1,3 +1,4 @@
+import { selectionCases, selectionInput } from "../evals/selection-benchmark.mjs";
 import { aiTrends } from "./ai-trends";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState } from "../lib/football-store.mjs";
@@ -33,6 +34,8 @@ import { assertAIOutput } from "../lib/ai-evaluation.mjs";
 import { buildComparisonEvidence, hasSelectionChoice, selectComparisonEvidence } from "../lib/scenario-comparison.mjs";
 import {
   AI_EVAL_VERSION,
+  SELECTION_PROMPT_VERSION,
+  SELECTION_CONTRACT_VERSION,
   runtimeContract,
   buildGroundedForecastExplanationRequest,
   buildInitialForecastExplanationRequest,
@@ -51,6 +54,7 @@ type RuntimeEnv = {
   OPENAI_MODEL?: string;
   AI_MONTHLY_BUDGET_USD?: string;
   BUDGET_STATUS_TOKEN?: string;
+  PAIRED_LUNA_TOKEN?: string;
 };
 
 type AIBudgetStatusRow = {
@@ -839,9 +843,9 @@ async function createAIExplanation(
   forecast: ForecastResult,
   sourceUpdatedAt: string,
   usage: RuntimeUsage,
+  selectionOnly = runtimeContract(env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL).selectionOnly,
 ) {
   const model = env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
-  const { selectionOnly } = runtimeContract(model);
   const comparisonEvidence = buildComparisonEvidence({ forecast, controls, opponentStarName: game.opponentStarName });
   const first = await openAIRequest(env, buildInitialForecastExplanationRequest({
     model,
@@ -1581,8 +1585,101 @@ async function oddsResponse(env: RuntimeEnv) {
   }
 }
 
+// Temporary fixed-input qualification run. No visitor input, free-form prompts,
+// model names, stored provider output, or reliance on the read-only budget key.
+async function pairedLunaTrial(request: Request, env: RuntimeEnv) {
+  const deny = (status: number) => jsonResponse({ available: false }, status, operatorBudgetHeaders());
+  const key = env.PAIRED_LUNA_TOKEN?.trim();
+  const token = bearerToken(request);
+  if (!key || key.length < 40 || !token || token.length > 128 ||
+      Date.now() >= Date.parse("2026-12-21T07:00:00Z") ||
+      request.method !== "POST" || new URL(request.url).search ||
+      request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+      !(await tokensMatch(key, token))) return deny(404);
+  // A zero-byte Workers POST still has a ReadableStream. Authenticate first.
+  // Never buffer user content. Only a stream that ends without bytes qualifies.
+  if (request.headers.has("Content-Length") && request.headers.get("Content-Length") !== "0") return deny(400);
+  if (request.body) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && (first.value.byteLength || !(await reader.read()).done)) {
+        await reader.cancel();
+        return deny(400);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const slot = request.headers.get("X-Comparison-Slot") ?? "";
+  if (!/^(1[6-9]|2[0-9]|3[01])$/.test(slot)) return deny(400);
+  const db = env.DB;
+  if (!db || !env.OPENAI_API_KEY || selectionCases.length !== 4 || monthKey() !== "2026-12") return deny(503);
+  const basis = await db.prepare("SELECT rate_adjustment_micros AS correction FROM ai_monthly_budget WHERE month = '2026-12'")
+    .first<{correction:number}>();
+  if (basis?.correction !== 25636) return deny(409);
+
+  // Match each scenario twice. Reverse case order and which model goes first.
+  const ordinal = Number(slot) - 16;
+  const round = Math.floor(ordinal / 8);
+  const pair = Math.floor(ordinal / 2) % 4;
+  const index = round === 0 ? pair : 3 - pair;
+  const model = (ordinal + index + round) % 2 === 0 ? "gpt-5.6-luna" : "gpt-6-luna";
+  if (requestReservationMicros(model) !== 25000) return deny(503);
+  const runtime = { DB: db, OPENAI_API_KEY: env.OPENAI_API_KEY,
+    OPENAI_MODEL: model, AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD };
+  const { game, controls, forecast } = selectionInput(index);
+  const started = Date.now();
+  // Even concurrent calls cannot spend twice. A fault after claiming burns the
+  // slot. Sixteen slots reserve at most $0.40 plus $0.52 in earlier reservations.
+  const claimed = await db.prepare("INSERT OR IGNORE INTO selection_trials_20261220 (slot) VALUES (?)").bind(Number(slot)).run();
+  if (!claimed.success) return deny(503);
+  if (claimed.meta.changes !== 1) {
+    const cached = await db.prepare("SELECT receipt FROM selection_trials_20261220 WHERE slot = ?")
+      .bind(Number(slot)).first<{receipt:string|null}>();
+    return cached?.receipt ? jsonResponse(JSON.parse(cached.receipt), 200, operatorBudgetHeaders()) : deny(409);
+  }
+  const rate = await consumeAnonymousAIRateLimit(runtime);
+  if (!rate.allowed) return deny(429);
+  const reservation = await reserveBudget(runtime);
+  if (!reservation.ok) return deny(503);
+  const usage = emptyUsage();
+  let failure: RuntimeAIError | null = null;
+  let ids: unknown = null;
+  const flowStart = Date.now();
+  try {
+    const explanation = await createAIExplanation(runtime, game, controls, forecast, game.sourceUpdatedAt, usage, true);
+    ids = explanation.comparisonEvidence.map(item => item.id);
+  } catch (error) {
+    failure = runtimeFailure(error);
+    usage.usageUncertain ||= failure.usageUncertain;
+  }
+  const flowMs = Date.now() - flowStart;
+  const cost = await reconcileBudget(runtime, reservation, usage);
+  const report = {
+    slot: Number(slot), caseId: selectionCases[index].id, model,
+    startedAt: new Date(started).toISOString(), latencyMs: Date.now() - started, flowMs,
+    validation: failure ? "fallback" : "passed", failure: failure?.reasonCode ?? null, ids,
+    accounting: usage.usageUncertain || !cost.reconciled ? "reserve" : "usage",
+    estimatedMicros: cost.estimatedCostMicros, reservedMicros: reservation.reservedMicros,
+    inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
+    cacheWriteTokens: usage.cacheWriteTokens, longCacheWriteTokens: usage.longCacheWriteTokens, rateVersion: RATE_VERSION,
+    probability: forecast.probability, modelVersion: forecast.modelVersion, sourceChecked: game.sourceUpdatedAt,
+    prompt: SELECTION_PROMPT_VERSION,
+    contract: SELECTION_CONTRACT_VERSION, evaluation: AI_EVAL_VERSION,
+  };
+  const saved = await db.prepare("UPDATE selection_trials_20261220 SET receipt = ? WHERE slot = ? AND receipt IS NULL")
+    .bind(JSON.stringify(report), Number(slot)).run();
+  if (!saved.success || saved.meta.changes !== 1) return deny(503);
+  return jsonResponse(report, 200, operatorBudgetHeaders());
+}
+
 export async function handleApiRequest(request: Request, env: RuntimeEnv) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/paired-luna") {
+    try { return await pairedLunaTrial(request, env); }
+    catch { return jsonResponse({ available: false }, 503, operatorBudgetHeaders()); }
+  }
   if (url.pathname === "/api/forecast" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {
