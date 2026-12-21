@@ -12,6 +12,7 @@ import {
   buildGroundedForecastExplanationRequest,
   buildInitialForecastExplanationRequest,
   isApprovedOpenAIModel,
+  runtimeContract,
 } from "../lib/ai-contract.mjs";
 
 const game = {
@@ -120,4 +121,28 @@ test("grounds the second request in the immutable forecast and strict schema", (
   assert.equal(schema.additionalProperties, false);
   assert.equal(schema.required.includes("probability"), true);
   assert.equal(schema.required.includes("sourceUpdatedAt"), true);
+});
+
+test("the compact GPT-6 evaluation protects JSON space on both calls without changing visitor eligibility", () => {
+  const firstOutput = [{type:"function_call",name:"get_forecast",call_id:"test",arguments:"{}"}];
+  const requests = (model,selectionOnly) => {
+    const shared = { model, game, controls, selectionOnly };
+    return [buildInitialForecastExplanationRequest(shared),buildGroundedForecastExplanationRequest({
+      ...shared, firstOutput, callId:"test", forecast, sourceUpdatedAt:"2026-12-20",
+    })];
+  };
+  assert.equal(isApprovedOpenAIModel("gpt-6-luna"),false);
+  assert.deepEqual(runtimeContract("gpt-6-luna"),runtimeContract("gpt-5.6-luna"));
+  const baseline = requests("gpt-5.6-luna",true);
+  const fixed = requests("gpt-6-luna",true);
+  for (const [i,req] of fixed.entries()) {
+    assert.deepEqual(req.reasoning,{ effort:"none" });
+    assert.equal(req.store,false);
+    assert.equal(req.max_output_tokens,300);
+    assert.deepEqual(req,{ ...baseline[i], model:"gpt-6-luna", reasoning:{effort:"none"} });
+    assert.equal(baseline[i].reasoning,undefined);
+    assert.equal(requests("gpt-6-luna",false)[i].reasoning,undefined);
+  }
+  assert.deepEqual(fixed[1].text.format.schema.required,["comparisonEvidenceIds"]);
+  assert.equal(fixed[1].text.format.strict,true);
 });

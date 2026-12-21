@@ -1,5 +1,12 @@
 # Road to Six release record
 
+## December 21, 2026 | Fact selection reliability
+
+- Both compact steps require a completed response. A token limit, incomplete result, refusal or unreadable JSON causes a local fallback and a distinct reason. The server counts usage first and never retries a failed selection.
+- The GPT-6 Luna evaluation requests no extra reasoning on either step. The existing 300-token cap, mandatory tool and strict fact IDs remain in force. GPT-6 Luna stays outside the visitor allowlist. The instant ranking and optional GPT-5.6 Luna remain available.
+- The [expanded comparison](evals/luna-reliability.mjs) fixes 20 scenarios and balances four request configurations. [Protocol and scoring](docs/ai-evaluation.md#compact-response-checks). Prior scorecards retain their original scope.
+- No schema or audience changes are required. If the check causes unexpected fallbacks, keep deterministic explanations available and disable paid calls pending investigation. Preserve the ledger and never restore an experimental route or credential.
+
 ## December 20, 2026 | Lower-cost optional explanations
 
 **Keep the free ranking first.** All 16 paid trials preserved the calculated forecast. Four paid configurations selected the same five of eight target facts. The free rule selected six and the revised ranking selected eight on replay. The revised rule was developed after reviewing those examples. No human outcome is inferred.

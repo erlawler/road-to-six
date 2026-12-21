@@ -175,6 +175,9 @@ const FALLBACK_REASON_MESSAGES: Record<AIFallbackReasonCode, string> = {
   provider_http_error: "Runtime AI returned a provider error",
   provider_unavailable: "Runtime AI is unavailable",
   tool_contract_violation: "Runtime AI did not call the required forecast tool",
+  output_limit_reached: "Runtime AI reached its output limit before finishing",
+  output_incomplete: "Runtime AI did not finish the requested output",
+  output_refused: "Runtime AI declined the request",
   output_parse_failed: "Runtime AI returned an unreadable structured response",
   output_validation_failed: "Runtime AI failed the grounded output evaluation",
   runtime_error: "Runtime AI was unavailable",
@@ -744,6 +747,36 @@ async function resolveTrustedMarket(env: RuntimeEnv, game: SnapshotGame, snapsho
   };
 }
 
+// Check the envelope before trusting any tool call or JSON, even if a partial
+// response happens to contain a valid-looking selection. Never forward a refusal.
+function checkSelectionResponse(response: Record<string, unknown>, stage: "tool" | "selection") {
+  const failure = (code: AIFallbackReasonCode): never => {
+    throw new RuntimeAIError(code, { validationStatus: "failed" });
+  };
+  const details = response.incomplete_details as { reason?: unknown } | null | undefined;
+  if (details?.reason === "max_output_tokens") failure("output_limit_reached");
+  if (response.error != null || details != null || response.status !== "completed") failure("output_incomplete");
+
+  const output = Array.isArray(response.output) ? response.output : [];
+  let text: string | undefined;
+  for (const item of output) {
+    if (!item || typeof item !== "object") failure("output_validation_failed");
+    if (item.status !== undefined && item.status !== "completed") failure("output_incomplete");
+    if (item.type === "reasoning") continue;
+    if (item.type === "function_call" && stage === "tool") continue;
+    if (item.type !== "message" || !Array.isArray(item.content)) failure("output_validation_failed");
+    for (const part of item.content) {
+      if (part?.type === "refusal") failure("output_refused");
+      if (stage !== "selection" || part?.type !== "output_text" || typeof part.text !== "string" || text !== undefined) {
+        failure("output_validation_failed");
+      }
+      text = part.text;
+    }
+  }
+  if (stage === "selection" && text === undefined) failure("output_parse_failed");
+  return text;
+}
+
 function extractOutputText(response: Record<string, unknown>) {
   const output = Array.isArray(response.output) ? response.output : [];
   for (const item of output) {
@@ -850,6 +883,7 @@ async function createAIExplanation(
     selectionOnly,
   }));
   accumulateUsage(usage, first);
+  if (selectionOnly) checkSelectionResponse(first, "tool");
   const firstOutput = Array.isArray(first.output) ? first.output : [];
   const functionCalls = firstOutput.filter(
     (item) => item && typeof item === "object" && (item as { type?: string }).type === "function_call",
@@ -894,10 +928,11 @@ async function createAIExplanation(
     sourceUpdatedAt,
   }));
   accumulateUsage(usage, second);
+  const text = selectionOnly ? checkSelectionResponse(second, "selection") : extractOutputText(second);
 
   let explanation: Record<string, unknown>;
   try {
-    explanation = JSON.parse(extractOutputText(second)) as Record<string, unknown>;
+    explanation = JSON.parse(text ?? "") as Record<string, unknown>;
   } catch {
     throw new RuntimeAIError("output_parse_failed", {
       validationStatus: "failed",

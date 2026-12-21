@@ -111,3 +111,13 @@ A bounded comparison then exercised four scenarios covering the standard baselin
 Every Runtime AI case returned in AI mode, passed validation, and used no fallback. The sanitized [live scorecard evidence](../evals/live/2026-07-27-gpt-5.6-luna.json) is checked in. Four cases support functional contract readiness for these scenarios, not a population-level provider quality, latency, or cost claim.
 
 The local evaluation proves contract enforcement and adversarial detection. It does not prove production model quality, provider uptime, or the quality of every future response. Those remain monitored release conditions.
+
+## Compact response checks
+
+On December 21, 2026, the compact flow added explicit completion checks before using the tool call and before parsing the single ID list. A provider can exhaust its [output allowance](https://developers.openai.com/api/docs/guides/reasoning) before producing readable JSON. The cap includes reasoning and visible output. The [structured output contract](https://developers.openai.com/api/docs/guides/structured-outputs) applies to completed, non-refusal responses. An aggregate token count alone cannot diagnose a historical failure.
+
+The evaluation-only [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) selector sets reasoning effort to `none` on both steps. This preserves the 300-token limit for each call. The model must call `get_forecast` exactly once, then return only `comparisonEvidenceIds`. The server accounts for both calls, rejects incomplete or ambiguous output, checks the IDs and validates the full explanation. A fallback earns zero target points. There is no repair prompt or hidden retry.
+
+The [extended protocol](../evals/luna-reliability.mjs) fixes four original scenarios and 16 new variations of the same pregame observation. Ten omit market prices. A single control change targets that change and either market weighting or the football-only basis. Two changes target both. With more changes, the two largest absolute isolated effects are targets. Baseline change is mandatory and earns no points. The key never enters the request. A useful limitation can still miss a target.
+
+Compare [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and GPT-6 Luna under the original default and with reasoning effort set to `none`. In four rounds each configuration occupies each position once per scenario. Keep timing for all attempts, completion rate, agreement with the two targets, forecast integrity and metered cost separate. The repetitions assess consistency. They do not represent distinct games or human preferences.
