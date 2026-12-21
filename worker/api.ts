@@ -1,3 +1,4 @@
+import { lunaInput, lunaTrial, trialCount } from "../evals/luna-reliability.mjs";
 import { aiTrends } from "./ai-trends";
 import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState } from "../lib/football-store.mjs";
@@ -33,6 +34,8 @@ import { assertAIOutput } from "../lib/ai-evaluation.mjs";
 import { buildComparisonEvidence, hasSelectionChoice, selectComparisonEvidence } from "../lib/scenario-comparison.mjs";
 import {
   AI_EVAL_VERSION,
+  SELECTION_PROMPT_VERSION,
+  SELECTION_CONTRACT_VERSION,
   runtimeContract,
   buildGroundedForecastExplanationRequest,
   buildInitialForecastExplanationRequest,
@@ -51,6 +54,7 @@ type RuntimeEnv = {
   OPENAI_MODEL?: string;
   AI_MONTHLY_BUDGET_USD?: string;
   BUDGET_STATUS_TOKEN?: string;
+  LUNA_RELIABILITY_TOKEN?: string;
 };
 
 type AIBudgetStatusRow = {
@@ -350,7 +354,7 @@ async function writeRunLedger(env: RuntimeEnv, receipt: AIReliabilityReceipt) {
   }
 }
 
-async function consumeAnonymousAIRateLimit(env: RuntimeEnv): Promise<RateLimitResult> {
+async function consumeAnonymousAIRateLimit(env: RuntimeEnv, limit = AI_RATE_LIMIT_MAX_REQUESTS): Promise<RateLimitResult> {
   if (!env.DB) {
     return {
       allowed: false,
@@ -379,7 +383,7 @@ async function consumeAnonymousAIRateLimit(env: RuntimeEnv): Promise<RateLimitRe
         AI_RATE_LIMIT_SCOPE,
         windowStart,
         expiresAt,
-        AI_RATE_LIMIT_MAX_REQUESTS,
+        Math.min(limit, AI_RATE_LIMIT_MAX_REQUESTS),
       )
       .first<{ request_count: number }>();
     if (result) return { allowed: true };
@@ -830,7 +834,37 @@ function accumulateUsage(total: RuntimeUsage, response: Record<string, unknown>)
   total.longCacheWriteTokens += long;
 }
 
-async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
+type TrialSample = {
+  effort: "none" | "default";
+  steps: Record<string, unknown>[];
+};
+
+function trialStep(payload: Record<string, unknown>) {
+  const usage = payload.usage as { input_tokens?: unknown; output_tokens?: unknown;
+    output_tokens_details?: {reasoning_tokens?: unknown} } | undefined;
+  const count = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= 100000 ? Number(v) : null;
+  const reason = (payload.incomplete_details as {reason?: unknown} | undefined)?.reason;
+  const value = (v: unknown, choices: string[]) => v == null ? null
+    : typeof v === "string" && choices.includes(v) ? v : "other";
+  return {
+    status:value(payload.status, ["completed","incomplete","failed"]),
+    reason:value(reason, ["max_output_tokens","content_filter"]),
+    input:count(usage?.input_tokens), output:count(usage?.output_tokens),
+    reasoning:count(usage?.output_tokens_details?.reasoning_tokens),
+  };
+}
+
+async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>, sample?: TrialSample) {
+  if (sample) {
+    // The corrected GPT-6 and original GPT-5.6 requests are unmodified.
+    // Only the two diagnostic controls override the reasoning setting.
+    if (body.model === "gpt-6-luna" && sample.effort === "default") delete body.reasoning;
+    if (body.model === "gpt-5.6-luna" && sample.effort === "none") body.reasoning = { effort:"none" };
+    if (body.store !== false || body.max_output_tokens !== 300 || sample.steps.length >= 2 ||
+        ((body.reasoning as {effort?: string} | undefined)?.effort ?? "default") !== sample.effort) {
+      throw new RuntimeAIError("runtime_error");
+    }
+  }
   let response: Response;
   try {
     response = await fetch("https://api.openai.com/v1/responses", {
@@ -859,6 +893,7 @@ async function openAIRequest(env: RuntimeEnv, body: Record<string, unknown>) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       throw new RuntimeAIError("provider_unavailable", { usageUncertain: true });
     }
+    if (sample) sample.steps.push(trialStep(payload as Record<string, unknown>));
     return payload as Record<string, unknown>;
   } catch {
     throw new RuntimeAIError("provider_unavailable", { usageUncertain: true });
@@ -872,6 +907,7 @@ async function createAIExplanation(
   forecast: ForecastResult,
   sourceUpdatedAt: string,
   usage: RuntimeUsage,
+  sample?: TrialSample,
 ) {
   const model = env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
   const { selectionOnly } = runtimeContract(model);
@@ -881,7 +917,7 @@ async function createAIExplanation(
     game,
     controls,
     selectionOnly,
-  }));
+  }), sample);
   accumulateUsage(usage, first);
   if (selectionOnly) checkSelectionResponse(first, "tool");
   const firstOutput = Array.isArray(first.output) ? first.output : [];
@@ -926,7 +962,7 @@ async function createAIExplanation(
     callId: functionCall.call_id,
     forecast,
     sourceUpdatedAt,
-  }));
+  }), sample);
   accumulateUsage(usage, second);
   const text = selectionOnly ? checkSelectionResponse(second, "selection") : extractOutputText(second);
 
@@ -1616,8 +1652,99 @@ async function oddsResponse(env: RuntimeEnv) {
   }
 }
 
+// Temporary fixed-input qualification run. No visitor input, free-form prompts,
+// model names, stored provider output, or reliance on the read-only budget key.
+async function lunaReliabilityTrial(request: Request, env: RuntimeEnv) {
+  const deny = (status: number) => jsonResponse({ available: false }, status, operatorBudgetHeaders());
+  const key = env.LUNA_RELIABILITY_TOKEN?.trim();
+  const token = bearerToken(request);
+  if (!key || key.length < 40 || !token || token.length > 128 ||
+      Date.now() >= Date.parse("2026-12-21T11:30:00Z") ||
+      request.method !== "POST" || new URL(request.url).search ||
+      request.headers.has("Origin") || request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+      !(await tokensMatch(key, token))) return deny(404);
+  // A zero-byte Workers POST still has a ReadableStream. Authenticate first.
+  // Never buffer user content. Only a stream that ends without bytes qualifies.
+  if (request.headers.has("Content-Length") && request.headers.get("Content-Length") !== "0") return deny(400);
+  if (request.body) {
+    const reader = request.body.getReader();
+    try {
+      const first = await reader.read();
+      if (!first.done && (first.value.byteLength || !(await reader.read()).done)) {
+        await reader.cancel();
+        return deny(400);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const slot = request.headers.get("X-Comparison-Slot") ?? "";
+  const ordinal = Number(slot) - 32;
+  if (!/^[1-9][0-9]{1,2}$/.test(slot) || ordinal < 0 || ordinal >= trialCount) return deny(400);
+  const db = env.DB;
+  if (!db || !env.OPENAI_API_KEY || trialCount !== 320 || monthKey() !== "2026-12") return deny(503);
+  const existing = await db.prepare("SELECT receipt FROM selection_trials_20261220 WHERE slot = ?")
+    .bind(Number(slot)).first<{receipt:string|null}>();
+  if (existing) return existing.receipt
+    ? jsonResponse(JSON.parse(existing.receipt), 200, operatorBudgetHeaders()) : deny(409);
+
+  // The independent, lower ceiling includes the entire month's prior usage,
+  // outstanding holds and correction. The same atomic reservation enforces it.
+  const basis = await db.prepare("SELECT rate_adjustment_micros AS correction FROM ai_monthly_budget WHERE month = '2026-12'")
+    .first<{correction:number}>();
+  if (basis?.correction !== 25636) return deny(409);
+  const { index, round, caseId, model, effort } = lunaTrial(ordinal);
+  if (requestReservationMicros(model) !== 25000) return deny(503);
+  const runtime = { DB: db, OPENAI_API_KEY: env.OPENAI_API_KEY, OPENAI_MODEL: model,
+    AI_MONTHLY_BUDGET_USD: String(Math.min(budgetLimitMicros(env), 990000) / 1e6) };
+  const { game, controls, forecast } = lunaInput(index);
+  const started = Date.now();
+  // Leave four positions for visitors. A busy window consumes no paid slot.
+  const rate = await consumeAnonymousAIRateLimit(runtime, 16);
+  if (!rate.allowed) return deny(rate.reasonCode === "rate_limited" ? 429 : 503);
+  const claimed = await db.prepare("INSERT OR IGNORE INTO selection_trials_20261220 (slot) VALUES (?)").bind(Number(slot)).run();
+  if (!claimed.success) return deny(503);
+  if (claimed.meta.changes !== 1) return deny(409);
+  const sample: TrialSample = { effort, steps: [] };
+  const reservation = await reserveBudget(runtime);
+  if (!reservation.ok) return deny(503);
+  const usage = emptyUsage();
+  let failure: RuntimeAIError | null = null;
+  let ids: unknown = null;
+  const flowStart = Date.now();
+  try {
+    const explanation = await createAIExplanation(runtime, game, controls, forecast, game.sourceUpdatedAt, usage, sample);
+    ids = explanation.comparisonEvidence.map(item => item.id);
+  } catch (error) {
+    failure = runtimeFailure(error);
+    usage.usageUncertain ||= failure.usageUncertain;
+  }
+  const flowMs = Date.now() - flowStart;
+  const cost = await reconcileBudget(runtime, reservation, usage);
+  const report = {
+    slot: Number(slot), caseId, round, model, effort, steps: sample.steps,
+    startedAt: new Date(started).toISOString(), latencyMs: Date.now() - started, flowMs,
+    validation: failure ? "fallback" : "passed", failure: failure?.reasonCode ?? null, ids,
+    accounting: usage.usageUncertain || !cost.reconciled ? "reserve" : "usage",
+    estimatedMicros: cost.estimatedCostMicros, reservedMicros: reservation.reservedMicros,
+    inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
+    cacheWriteTokens: usage.cacheWriteTokens, longCacheWriteTokens: usage.longCacheWriteTokens, rateVersion: RATE_VERSION,
+    probability: forecast.probability, modelVersion: forecast.modelVersion, sourceChecked: game.sourceUpdatedAt,
+    prompt: SELECTION_PROMPT_VERSION,
+    contract: SELECTION_CONTRACT_VERSION, evaluation: AI_EVAL_VERSION,
+  };
+  const saved = await db.prepare("UPDATE selection_trials_20261220 SET receipt = ? WHERE slot = ? AND receipt IS NULL")
+    .bind(JSON.stringify(report), Number(slot)).run();
+  if (!saved.success || saved.meta.changes !== 1) return deny(503);
+  return jsonResponse(report, 200, operatorBudgetHeaders());
+}
+
 export async function handleApiRequest(request: Request, env: RuntimeEnv) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/luna-reliability") {
+    try { return await lunaReliabilityTrial(request, env); }
+    catch { return jsonResponse({ available: false }, 503, operatorBudgetHeaders()); }
+  }
   if (url.pathname === "/api/forecast" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {
