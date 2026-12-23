@@ -421,4 +421,6 @@ test("no usage or impact projection is invented without saved game logs", async 
   assert.ok(!html.includes("Recorded workload"));
   assert.ok(!html.includes("Reset usage scenario"));
   assert.ok(!html.includes("projected PPR points"));
+  assert.ok(!html.includes("Verified current-week matchup"));
+  assert.ok(html.includes("Matchup status"));
 });

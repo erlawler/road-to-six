@@ -11,7 +11,7 @@ Use `/review-road-to-six` in this project. Start with [the reviewer walkthrough]
 | Question | Inspect |
 |---|---|
 | What is verified right now? | `worker/index.ts`, `lib/football-store.mjs`, `lib/season-state.mjs`, `lib/source-health.mjs`, [refresh policy](docs/data-freshness-policy.md) |
-| Can this estimate be shown? | `lib/player-usage.mjs`, `lib/player-projection.mjs`, `app/projected-players.tsx` and [the PPR model card](docs/player-projection.md) |
+| Can this estimate be shown? | `lib/player-usage.mjs`, `lib/player-projection.mjs`, `lib/showcase-read.mjs`, `app/projected-players.tsx` and [the PPR model card](docs/player-projection.md) |
 | What is a scenario? | `app/usage-showcase.tsx` holds observed efficiency constant. `lib/forecast.mjs` separately computes game-win probability. `lib/game-weather.mjs` never adjusts either. |
 | What can a model change? | `lib/scenario-comparison.mjs`, `worker/api.ts` and `lib/ai-contract.mjs`. Optional AI selects allowed facts. Calculated numbers and the instant explanation remain authoritative. |
 | What can an agent read? | `worker/football-mcp.ts` and `worker/showcase.ts` expose five authenticated public-data reads. Two additional operations require the owner. See [agent results](docs/mcp-agent-evaluation.md). |

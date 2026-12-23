@@ -9,6 +9,7 @@ import { comparePlayerUsage, type UsageComparison } from "@/lib/player-usage.mjs
 import type { GameWeather } from "@/lib/game-weather.mjs";
 import { UsageComparisonView, UsageWhatIf } from "./usage-showcase";
 import { ReliabilityTower, GameDayContext, type SourceHealthView } from "./source-showcase";
+import { matchesShowcase } from "@/lib/showcase-read.mjs";
 import { watchEvidenceLink } from "@/lib/evidence-link.mjs";
 import { evidenceTime } from "./showcase-format";
 
@@ -19,6 +20,7 @@ type ShowcaseRead = {
 
 export default function FantasyShowcase({ football, now, readFailed, receiptId }: { receiptId?: string; football: FootballState; now: number | null; readFailed: boolean }) {
   const [payload, setPayload] = useState<ShowcaseRead | null>(null);
+  const [conflictVersion, setConflictVersion] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [selection, setSelection] = useState({ window: "", id: "" });
   const [loading, setLoading] = useState(true);
@@ -36,9 +38,8 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
   const state = cowboysSeasonState(football.snapshot, now ?? Date.parse(football.snapshot.season.verifiedAt));
   const game = football.snapshot.schedule.find((item) => item.week === state.calendarWeek);
   const sameVersion = !readError && payload?.dataVersion === football.snapshot.dataVersion;
-  const newerFailure = sameVersion && payload.health.latestOutcome !== "ready"
-    && Date.parse(payload.observedAt) >= Date.parse(football.update.lastSuccessAt ?? "");
-  const verified = now !== null && state.current && !readFailed && !newerFailure
+  const verified = now !== null && state.current && !readFailed
+    && conflictVersion !== football.snapshot.dataVersion
     && football.freshness.status === "current" && football.update.status === "ready" && Date.parse(football.update.lastSuccessAt ?? "") <= now;
   const currentContext: FantasyContext = { season: football.snapshot.season.year, week: state.calendarWeek ?? 0, cowboysTeam: "DAL", opponentTeam: game?.opponent ?? "", opponentName: game?.opponentName, kickoffAt: game?.kickoffAt ?? "", verified, bye: state.byeWeek !== null };
   const impact = fantasyImpactForContext(currentContext, now ?? Number.NaN);
@@ -52,13 +53,18 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
     fetch("/api/showcase", { cache: "no-store", signal: controller.signal }).then(async (response) => {
       if (!response.ok) throw new Error("The source-health read did not complete. Weather and runtime details are temporarily unavailable.");
       const result = await response.json() as ShowcaseRead;
-      if (result.schemaVersion !== "showcase-v1" || result.dataVersion !== football.snapshot.dataVersion || !Array.isArray(result.usage?.teams) || !Array.isArray(result.health?.trace) || !result.health?.coverage || !result.weather?.alerts) throw new Error("The evidence response does not match the current football snapshot. Recheck after the football snapshot updates.");
-      if (active) setPayload(result);
+      if (!active) return;
+      if (!matchesShowcase(result, football.snapshot)) {
+        setConflictVersion(football.snapshot.dataVersion);
+        throw new Error("The page and dashboard returned different evidence. Recheck after the update finishes.");
+      }
+      setConflictVersion(result.health.latestOutcome === "ready" ? null : football.snapshot.dataVersion);
+      setPayload(result);
     }).catch((error: unknown) => {
       if (active) { setPayload(null); setReadError(error instanceof Error && error.name !== "AbortError" ? error.message : "The evidence read timed out. Recheck when the source is available."); }
     }).finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [football.snapshot.dataVersion, football.snapshot.manifest.reviewedAt, football.update.status, state.calendarWeek, state.nextGame?.id, readNumber, receiptId]);
+  }, [football.snapshot, football.update.status, state.calendarWeek, state.nextGame?.id, readNumber, receiptId]);
 
   useEffect(() => {
     const refreshVisibleEvidence = () => {
@@ -78,7 +84,7 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
   const weather = sameVersion && verified && (!payload?.weather.matchup || (payload.weather.matchup.id === state.nextGame?.id
     && payload.weather.matchup.kickoffAt === state.nextGame.kickoffAt && payload.weather.matchup.week === state.calendarWeek))
     ? payload?.weather ?? null : null;
-  const unavailable = !verified ? "Current matchup or football verification is pending. No current comparison or scenario result is asserted." : null;
+  const unavailable = !verified ? readError ?? "Current matchup or football verification is pending. No current comparison or scenario result is asserted." : null;
 
   return <>
     <UsageComparisonView usage={usage} loading={now === null} reason={unavailable} currentWeek={state.calendarWeek} bye={state.byeWeek !== null} />

@@ -1,3 +1,4 @@
+import { matchesShowcase } from "../lib/showcase-read.mjs";
 import { footballContentHash } from "../lib/football-sources.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -114,6 +115,7 @@ for (const [scenario,now,statuses] of matrix) {
     }
     if (statuses[1]!=="verified") {
       const dashboard = await (await app.fetch(new Request("https://site.example/api/showcase"),env,ctx)).json();
+      assert.ok(matchesShowcase(dashboard,source), scenario);
       assert.equal(dashboard.matchup.game,null);
       assert.equal(dashboard.usage.matchup,null);
       assert.equal(dashboard.usage.projection.status,"unavailable");

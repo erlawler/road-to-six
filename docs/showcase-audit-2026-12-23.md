@@ -11,7 +11,7 @@
 | High | Historical scores and workload scenarios did not answer who is projected to lead this week. Ranking partial or fabricated inputs could mislead readers. | [RT6-PPR-1](player-projection.md) ranks qualified players on both teams, discloses exclusions, roster week and all ties, compares with a simple average and expires at the first source deadline or kickoff. Recorded leaders, scenario arithmetic and the game model remain separate. |
 | High | A stored player row could disappear after validation. A late weather response or a verified final could leave a consumer with the wrong game. | [Snapshot reads](../lib/football-store.mjs) verify the saved material digest. Damaged rows require fresh validation, while database read errors block publication. [Matchup checks](../lib/source-health.mjs) clear unavailable games. [Dashboard reads](../worker/showcase.ts) check again after asynchronous work. |
 | Medium | Three reviewed venues left other U.S. road games unsupported. A bulletin can expire before the weather event ends. | [Weather](../lib/game-weather.mjs) covers all nine domestic stadiums in the 2026 Dallas regular season, representing 16 games. It separates bulletin expiry and event end, validates the kickoff hour, identifies roof uncertainty and omits weather adjustments. Rio is outside NWS coverage. |
-| Medium | A deep link could stop under the header, a hovered link could lose contrast and a failed refresh could arrive between two reads. | The page aligns anchors, preserves focus, respects navigation interruptions and suppresses current rankings on a newer failed refresh. Scenarios reset to full precision. |
+| Medium | A deep link could stop under the header, a hovered link could lose contrast and a failed refresh could arrive between two reads. | The page aligns anchors, preserves focus, respects navigation interruptions and suppresses current rankings on a newer failed refresh or a conflicting dashboard read. Scenarios reset to full precision. |
 | Review | The authenticated tool catalog and project entry point were unclear. | The five names remain stable. Read the nested projection status separately. [CLAUDE.md](../CLAUDE.md) imports the shared rules and supplies a manual, read-only [review command](../.claude/skills/review-road-to-six/SKILL.md). |
 
 ## Observations and their limits
@@ -29,6 +29,12 @@
 The [model card](player-projection.md) documents the 2024 fit, the held-out 2025 replay, the baseline and input hashes. An independent calculation reproduced the featured estimates and replay totals. RT6-PPR-1 selected a leading scorer in 138 of 448 team games, compared with 129 for the recent mean. The featured player's average absolute error was 7.23 PPR points. Retrospective data can contain corrections. Track future estimates before making performance claims.
 
 **Weather checks.** The [2026 schedule](https://www.nfl.com/schedules/2026/by-team/dallas-cowboys) and fixed registry were checked together. Eight live [NWS point lookups](https://www.weather.gov/documentation/services-web-api) returned a matching time zone and grid. SoFi timed out twice during this check. Automated venue tests include SoFi. The published Week 16 matchup was at AT&T Stadium with a retractable roof and unknown game-day position. Active alerts describe the time of the check. Never infer conditions inside the stadium.
+
+## Rollout checks
+
+The first release of this change, version 45, went live at 05:03 UTC. Its first public dashboard response retained the earlier schema while the authenticated comparison already returned the new rankings. At 05:04:17 UTC the full public comparison matched the tool and a fresh calculation over the saved snapshot. The follow-up check compares the model, matchup, rankings and leaders before combining dashboard results with the page. This handles mixed releases even if their football data versions are identical.
+
+CodeQL flagged unescaped periods in a test for archive URLs. The follow-up test checks all five URLs exactly. The live model also requires the approved season-stat URL and the exact schedule commit path. The alert was in a test, separate from runtime fetching.
 
 ## Release controls
 

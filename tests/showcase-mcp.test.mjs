@@ -1,3 +1,4 @@
+import { matchesShowcase } from "../lib/showcase-read.mjs";
 import { footballContentHash } from "../lib/football-sources.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -97,6 +98,7 @@ test("a dashboard read crossing kickoff withholds every pregame answer", async (
     throw new Error("Secondary data unavailable");
   } } };
   const view = await (await app.fetch(new Request("https://site.example/api/showcase"), env, ctx)).json();
+  assert.ok(matchesShowcase(view, snapshot));
   assert.equal(view.matchup.game, null);
   assert.equal(view.weather.matchup, null);
   assert.equal(view.usage.projection.status, "unavailable");
@@ -132,4 +134,23 @@ test("runtime counts are bounded to seven days and exclude denied traffic, spend
     attempts: 2, validated: 1, fallbacks: 1, meanMs: 290 });
   const view = await (await app.fetch(new Request("https://site.example/api/showcase"), env, ctx)).json();
   assert.deepEqual(view.health.runtime, result);
+  assert.ok(matchesShowcase(view, snapshot));
+  for (const alter of [
+    s => { delete s.usage.projection; }, // Older rollout with the very same football snapshot
+    s => { s.usage.projection.version = "other"; },
+    s => { s.health.dataVersion = "other"; },
+    s => { s.usage.projection.teams[0].leaders[0].points++; },
+    s => { s.usage.projection.teams[1].ranked.pop(); },
+    s => { s.usage.projection.teams.reverse(); },
+    s => { s.usage.matchup.opponent = "PHI"; },
+    s => { s.usage.projection.teams[0].rosterWeek--; },
+    s => { s.weather.matchup = { id: "other" }; },
+    s => { s.health.latestOutcome = "failed"; },
+    s => { s.observedAt = s.usage.matchup.kickoffAt; },
+    s => { s.usage.projection.expiresAt = "2099-01-01T00:00:00Z"; },
+  ]) {
+    const changed = structuredClone(view);
+    alter(changed);
+    assert.equal(matchesShowcase(changed, snapshot), false, String(alter));
+  }
 });

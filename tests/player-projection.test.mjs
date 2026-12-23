@@ -19,9 +19,17 @@ test("the replay and runtime use the same position-specific coefficients and hel
   assert.equal(model.replay.candidates, 5663);
   assert.equal(model.replay.model.hits, 138);
   assert.equal(model.replay.threeGameMean.hits, 129);
+  const release = "https://github.com/nflverse/nflverse-data/releases/download/";
+  assert.deepEqual(model.sources.map(s => s.url), [
+    "https://raw.githubusercontent.com/nflverse/nfldata/90f7d8a28fc2309f82043394508465e340cef108/data/games.csv",
+    release + "weekly_rosters/roster_weekly_2024.csv",
+    release + "stats_player/stats_player_week_2024.csv",
+    release + "weekly_rosters/roster_weekly_2025.csv",
+    release + "stats_player/stats_player_week_2025.csv",
+  ]);
   for (const source of model.sources) {
     assert.match(source.sha256, /^[a-f0-9]{64}$/);
-    assert.match(source.url, /^https:\/\/(github.com|raw.githubusercontent.com)\/nflverse\//);
+    assert.equal(new URL(source.url).pathname.split("/").at(-1), source.file);
   }
   for (const coefficients of Object.values(model.coefficients)) {
     assert.equal(coefficients.length, model.features.length);
@@ -107,6 +115,9 @@ test("kickoff, final, future or stale input, failed coverage, conflicts and byes
     s => { s.manifest.coverage.rosterWeeksByTeam.ARI = 3; },
     s => { s.manifest.coverage.rosterWeeksByTeam.ARI = 8; },
     s => { s.manifest.inputs.roster.url = "https://other.example/"; },
+    s => { s.manifest.inputs.stats.url = "https://other.example/"; },
+    s => { s.manifest.inputs.games.url = "https://other.example/"; },
+    s => { s.manifest.inputs.games.sourceVersion = "0".repeat(40); },
     s => { s.usage.teams.DAL.players[0].totalPpr++; },
     s => { s.usage.teams.ARI.players[1].weekly[1].recorded = null; },
     s => { s.usage.teams.DAL.games[2].week = 8; },

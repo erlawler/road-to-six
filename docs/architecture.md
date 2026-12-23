@@ -141,7 +141,7 @@ The Site-hosted `/mcp` service retains owner-authorized football status and refr
 
 ## Free evidence showcase
 
-`GET /api/showcase` reads the same saved football state as the existing product and returns one data version, observation time, verified current matchup, player-usage comparison, source-health trace, and weather context. It does not silently combine a new bundled usage window with an older D1 football version. Existing D1 payloads without weekly usage report unavailable coverage until an approved owner refresh publishes a complete new payload. The existing Site-linked task runs daily at 08:00 America/Chicago through January 15, 2027. The public identity and audience are unchanged.
+`GET /api/showcase` reads the same saved football state as the existing product and returns one data version, observation time, verified current matchup, player-usage comparison, source-health trace, and weather context. Before combining the results, the browser [checks](../lib/showcase-read.mjs) the snapshot version, matchup, model identity, expiry and both full rankings at the server observation time. A conflicting response withholds comparisons until a matching read succeeds. A weather timeout alone does not invalidate the page's verified football data. Existing D1 payloads without weekly usage report unavailable coverage until an approved owner refresh publishes a complete new payload. The existing Site-linked task runs daily at 08:00 America/Chicago through January 15, 2027. The public identity and audience are unchanged.
 
 | Capability | Calculation and evidence boundary |
 |---|---|
