@@ -117,6 +117,7 @@ test("database failure serves the dated fallback with an unavailable status", as
   const state = await readFootballState({ DB: { prepare() { throw new Error("Database unavailable"); } } }, fallback);
   assert.deepEqual(state.snapshot, fallback);
   assert.equal(state.update.status, "unavailable");
+  assert.equal(state.update.reasonCode, "football_storage_unavailable");
 });
 
 test("a stored 2025 player snapshot cannot override the current-season release", async (t) => {
@@ -132,6 +133,38 @@ test("a stored 2025 player snapshot cannot override the current-season release",
   assert.equal(read.snapshot.players[0].statsSeason, 2026);
   assert.equal(read.update.lastSuccessAt, null);
   assert.equal(read.update.status, "not_initialized");
+});
+
+test("a missing or changed stored candidate list cannot silently rerank the matchup", async (t) => {
+  const db = database(t), altered = structuredClone(fallback);
+  altered.usage.teams.DAL.players.splice(1, 1);
+  const insert = db.sqlite.prepare("INSERT OR REPLACE INTO football_state (id, payload, data_version, content_hash, last_attempt_at) VALUES (1, ?, ?, ?, ?)");
+  for (const digest of [null, await footballContentHash(fallback)]) {
+    insert.run(JSON.stringify(altered), altered.dataVersion, digest, fallback.season.verifiedAt);
+    const state = await readFootballState(db.env, fallback);
+    assert.equal(state.update.status, "unavailable");
+    assert.equal(state.update.lastSuccessAt, null);
+    assert.deepEqual(state.snapshot, fallback);
+    assert.equal(state.update.reasonCode, "football_content_invalid");
+  }
+  const repaired = await refreshFootballState(db.env, fallback, { retrieve: async () => ({ snapshot: fallback }), now: () => reference });
+  assert.equal(repaired.materialChange, true);
+  assert.equal(repaired.state.update.status, "ready");
+});
+
+test("a readable database with malformed stored JSON can recover only through a fresh validated candidate", async (t) => {
+  const db = database(t);
+  const insert = db.sqlite.prepare("INSERT OR REPLACE INTO football_state (id, payload, data_version, last_attempt_at) VALUES (1, ?, ?, ?)");
+  for (const payload of ["{", "null", "", JSON.stringify(fallback)]) {
+    insert.run(payload, "conflicting-version", fallback.season.verifiedAt);
+    const invalid = await readFootballState(db.env, fallback);
+    assert.equal(invalid.update.status, "unavailable");
+    assert.equal(invalid.update.reasonCode, "football_content_invalid");
+    assert.equal(invalid.update.lastSuccessAt, null);
+    const repaired = await refreshFootballState(db.env, fallback, { retrieve: async () => ({ snapshot: fallback }), now: () => reference });
+    assert.equal(repaired.state.update.status, "ready");
+    assert.equal(repaired.materialChange, true);
+  }
 });
 
 test("material-change detection ignores verification-only and market quote changes", async () => {

@@ -9,6 +9,7 @@ import Replay, { type ReplayData } from "./replay";
 import { evidenceDate } from "./showcase-format";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FootballState } from "@/lib/football-store.mjs";
+import { projectionDeadline } from "@/lib/player-projection.mjs";
 import { footballTag } from "@/lib/football-etag";
 import {
   calculateForecast,
@@ -184,7 +185,7 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
       if (inFlight || document.visibilityState === "hidden") return;
       inFlight = true;
       try {
-        const response = await fetch("/api/football", { cache: "no-store", signal: controller.signal,
+        const response = await fetch("/api/football", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
           headers: { "If-None-Match": checkedTag.current } });
         if (response.status === 304) {
           if (active) setFootballReadFailed(false);
@@ -227,6 +228,16 @@ export default function FootballLab({ initialFootballState, initialTime, replay 
   }, []);
   const snapshotFreshness = footballSnapshotFreshness(snapshot, currentTime);
   const seasonState = useMemo(() => cowboysSeasonState(snapshot, currentTime), [currentTime, snapshot]);
+  // Recheck at the first expiring input and again at kickoff, even between clock ticks.
+  const nextKickoff = seasonState.nextGame?.kickoffAt ?? "";
+  const expiry = projectionDeadline(snapshot, nextKickoff);
+  const nextBoundary = expiry > currentTime ? expiry : Date.parse(nextKickoff);
+  useEffect(() => {
+    const delay = nextBoundary - Date.now();
+    if (!Number.isFinite(delay) || delay > 2_147_483_646) return;
+    const timeout = window.setTimeout(() => setCurrentTime(Date.now()), Math.max(0, delay + 1));
+    return () => window.clearTimeout(timeout);
+  }, [nextBoundary]);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [followCurrent, setFollowCurrent] = useState(true);
   const [controls, setControls] = useState<ScenarioControls>(defaultControls);

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./decision-review.css";
 
 :root {
   --navy-950: #020813;
@@ -31,6 +32,8 @@ main { min-height: 100vh; overflow-x: clip; }
 section[id], article[id] { scroll-margin-top: 0; }
 .season-state { max-width: 1200px; margin: 2rem auto; padding: 1.5rem; background: white; border: 1px solid var(--silver-300); border-radius: 16px; }
 .season-state h2 { margin-top: 0; }
+.forecast-unavailable h2 { margin: 8px 0; font-size: 1.35rem; font-weight: 750; line-height: 1.25; }
+.forecast-unavailable a { display: inline-flex; align-items: center; min-height: 44px; }
 .season-state a { color: var(--blue-on-light); text-decoration: underline; }
 .season-state time { overflow-wrap: anywhere; }
 .season-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
@@ -94,8 +97,9 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
 .brand span { font-size: 1.12rem; font-weight: 950; letter-spacing: 0.1em; }
 .brand small { color: var(--blue-300); font-size: 0.875rem; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; }
 nav { display: flex; gap: 24px; }
-nav a { color: #d7e1ed; font-size: 0.875rem; font-weight: 800; }
-nav a:hover { color: white; }
+.site-header nav a { color: #d7e1ed; font-size: 0.875rem; font-weight: 800; }
+.site-header nav a:hover { color: white; }
+.showcase-section-links a:hover { color: var(--navy-900); text-decoration-thickness: 2px; }
 .unofficial {
   border: 1px solid rgba(255, 255, 255, 0.23);
   border-radius: 999px;
@@ -800,9 +804,37 @@ summary { cursor: pointer; font-weight: 750; line-height: 1.5; padding: 12px 0; 
 .usage-what-if-section p, .game-day-section p { line-height: 1.65; }
 .usage-what-if-section a, .game-day-section a { color: var(--blue-on-light); text-decoration: underline; text-underline-offset: 3px; }
 .showcase-section-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 6px 0 24px; }
-.showcase-section-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
+.showcase-section-links a { display: inline-flex; font-weight: 750; align-items: center; min-height: 44px; font-size: .875rem; }
 .evidence-badge:not(.warning) { background: #e6eff8; border-color: #9bb3ce; color: #193c63; }
 .production-player-card { background: white; }
+.projected-player { background: white; border-top-color: var(--navy-800); }
+.projected-player h3 { margin-bottom: 14px; }
+.projected-player .fantasy-points { color: var(--blue-on-light); }
+.projected-player .projection-history { border-top: 1px solid #ccd6e0; margin: 20px 0 0; padding-top: 16px; color: #46586c; font-size: .875rem; }
+.projected-player .usage-facts { margin: 12px 0 18px; }
+.projected-player .usage-game-trace summary { padding-bottom: 0; }
+@media (max-width: 640px) {
+  .fantasy-section .section-heading, .usage-what-if-section .section-heading, .game-day-section .section-heading, .showcase-reliability .section-heading, .fantasy-impact-section .section-heading { display: block; }
+  .fantasy-section .section-number, .usage-what-if-section .section-number, .game-day-section .section-number, .showcase-reliability .section-number, .fantasy-impact-section .section-number { display: none; }
+}
+.projection-table { width: 100%; text-align: right; border-collapse: collapse; font-variant-numeric: tabular-nums; line-height: 1.4; font-size: .875rem; }
+.projection-table th:first-child, .projection-table caption { text-align: left; }
+.projection-table caption { padding-bottom: 12px; font-weight: 700; }
+.projection-table th, .projection-table td { padding: 10px 4px; border-bottom: 1px solid #c0cddd; overflow-wrap: anywhere; }
+.projection-table small { font-weight: 500; color: #46586c; }
+.projection-evidence { margin-top: 20px; padding: 18px clamp(16px, 2vw, 28px) 10px; background: var(--navy-900); color: #edf5ff; font-size: .94rem; }
+.projection-evidence p { margin: 0 0 12px; max-width: 90ch; }
+.projection-evidence summary, .fantasy-section .projection-evidence a { color: #aad0ff; }
+.projection-evidence summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
+.projection-evidence :focus-visible { outline-color: var(--blue-300); }
+.projection-evidence table { margin: 18px 0; max-width: 760px; }
+.projection-evidence th, .projection-evidence td { border-color: #50627a; }
+.fantasy-section .usage-candidate-details > summary { padding: 12px 0; cursor: pointer; font-weight: 750; }
+.fantasy-section .recorded-leaders + details { margin-top: 0; }
+@media (max-width: 520px) {
+  .projection-evidence .projection-table { font-size: .78rem; table-layout: fixed; }
+  .projected-player .usage-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .production-average { color: #42576c; font-size: .875rem; }
 .usage-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
 .usage-facts div { min-width: 0; }

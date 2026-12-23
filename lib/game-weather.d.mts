@@ -14,7 +14,7 @@ export type GameWeather = {
   forecast: { status: "current" | "unavailable"; reason: string | null; sourceUpdatedAt: string | null; fetchedAt: string | null;
     validFrom: string | null; validTo: string | null; period: WeatherPeriod | null; sourceUrl: string | null };
   alerts: { status: "current" | "unavailable"; reason: string | null; checkedAt: string | null; activeCount: number | null;
-    items: { id: string; event: string; headline: string; severity: string; onset: string; expires: string; sourceUrl: string }[];
+    items: { id: string; event: string; headline: string; severity: string; onset: string; ends: string | null; expires: string; sourceUrl: string }[];
     sourceUrl: string | null; scope: string };
   source: { name: string; url: string; license: string; licenseUrl: string };
   cache: { mode: string; nextRefreshAt: string | null };

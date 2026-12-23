@@ -35,7 +35,11 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
   }, [loading]);
   const state = cowboysSeasonState(football.snapshot, now ?? Date.parse(football.snapshot.season.verifiedAt));
   const game = football.snapshot.schedule.find((item) => item.week === state.calendarWeek);
-  const verified = now !== null && state.current && !readFailed && football.update.status === "ready" && Date.parse(football.update.lastSuccessAt ?? "") <= now;
+  const sameVersion = !readError && payload?.dataVersion === football.snapshot.dataVersion;
+  const newerFailure = sameVersion && payload.health.latestOutcome !== "ready"
+    && Date.parse(payload.observedAt) >= Date.parse(football.update.lastSuccessAt ?? "");
+  const verified = now !== null && state.current && !readFailed && !newerFailure
+    && football.freshness.status === "current" && football.update.status === "ready" && Date.parse(football.update.lastSuccessAt ?? "") <= now;
   const currentContext: FantasyContext = { season: football.snapshot.season.year, week: state.calendarWeek ?? 0, cowboysTeam: "DAL", opponentTeam: game?.opponent ?? "", opponentName: game?.opponentName, kickoffAt: game?.kickoffAt ?? "", verified, bye: state.byeWeek !== null };
   const impact = fantasyImpactForContext(currentContext, now ?? Number.NaN);
 
@@ -54,7 +58,7 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
       if (active) { setPayload(null); setReadError(error instanceof Error && error.name !== "AbortError" ? error.message : "The evidence read timed out. Recheck when the source is available."); }
     }).finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [football.snapshot.dataVersion, football.snapshot.manifest.reviewedAt, state.calendarWeek, readNumber, receiptId]);
+  }, [football.snapshot.dataVersion, football.snapshot.manifest.reviewedAt, football.update.status, state.calendarWeek, state.nextGame?.id, readNumber, receiptId]);
 
   useEffect(() => {
     const refreshVisibleEvidence = () => {
@@ -66,7 +70,6 @@ export default function FantasyShowcase({ football, now, readFailed, receiptId }
     return () => { window.removeEventListener("focus", refreshVisibleEvidence); document.removeEventListener("visibilitychange", refreshVisibleEvidence); window.clearInterval(interval); };
   }, []);
 
-  const sameVersion = !readError && payload?.dataVersion === football.snapshot.dataVersion;
   // The verified snapshot already contains the usage rows. Never block them on NWS.
   const usage = verified ? comparePlayerUsage(football.snapshot, now) : null;
   const selectionWindow = football.snapshot.dataVersion + ":" + state.calendarWeek;

@@ -11,3 +11,12 @@
 | Final 20 seconds | [Try a contract violation](https://road-to-six-erl.erlrickylre.chatgpt.site/#ai-decisions) and [review the pilot](https://road-to-six-erl.erlrickylre.chatgpt.site/#synthetic-research). | A bad explanation cannot overwrite the forecast. Five AI personas did not establish human comprehension. |
 
 The route above uses stored evidence and local calculations. It requires no paid explanation or sign-in. The model can select facts only when explicitly requested and eligible. This is an unofficial educational project.
+
+
+## An alternate 60-second player tour
+
+1. Open the [player lab](https://road-to-six-erl.erlrickylre.chatgpt.site/#fantasy) and expand the two rankings. Compare a pregame estimate with the recorded PPR leader. If the game has started, inspect the reason for withholding the estimate.
+2. Change carries and target share in the [what-if lab](https://road-to-six-erl.erlrickylre.chatgpt.site/#what-if), then reset. The pregame estimates stay independent.
+3. Inspect the [source trace](https://road-to-six-erl.erlrickylre.chatgpt.site/#reliability) and [venue context](https://road-to-six-erl.erlrickylre.chatgpt.site/#game-day). Check the roster week, last successful refresh, roof and forecast window before drawing conclusions.
+
+For engineering review, start with [the audit](showcase-audit-2026-12-23.md), the [PPR model card](player-projection.md) and the [Claude Code guide](claude-code-review.md).

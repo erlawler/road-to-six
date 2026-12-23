@@ -1,5 +1,7 @@
 # Free-data showcase release candidate, October 29, 2026
 
+This is a historical release record. The [December 23 review](showcase-audit-2026-12-23.md) covers subsequent changes to projections, weather, authenticated reads and the football update schedule.
+
 This candidate extends the existing Road to Six site and preserves version 27 reliability behavior, public identity, and the Wednesday 08:00 America/Chicago refresh schedule. The authoritative release source is the Sites repository. The older public GitHub mirror is not a record of this candidate.
 
 ## Implemented behavior

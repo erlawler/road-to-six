@@ -1,3 +1,4 @@
+import { footballContentHash } from "../lib/football-sources.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calls, checkTrace } from "../evals/agent-journey.mjs";
@@ -56,7 +57,7 @@ for (const [scenario,now,statuses] of matrix) {
     const source = structuredClone(snapshot);
     if (scenario==="bye") source.season.byeWeeks.push(game.week);
     if (scenario==="missing opponent") delete source.usage.teams[game.opponent];
-    const row = {payload:JSON.stringify(source),data_version:source.dataVersion,
+    const row = {payload:JSON.stringify(source),content_hash:await footballContentHash(source),data_version:source.dataVersion,
       last_success_at:source.season.verifiedAt,last_attempt_at:source.season.verifiedAt,
       last_error:scenario==="failed refresh"?"football_refresh_failed":null};
     const env = { DB:{ prepare(sql) {
@@ -93,9 +94,12 @@ for (const [scenario,now,statuses] of matrix) {
           assert.deepEqual(data.teams,[]);
           assert.deepEqual(data.leaders,[]);
           assert.equal(data.matchup,null);
+          assert.deepEqual(data.projection.teams,[]);
         } else {
           assert.deepEqual(data.teams.map(x=>x.team),["DAL",game.opponent]);
           assert.deepEqual(data.leaders.map(l=>[l.name,l.totalPpr]),[["George Pickens",57],["Trey McBride",61]]);
+          assert.equal(data.projection.status,"available");
+          assert.deepEqual(data.projection.teams.map(side => side.leaders[0].points), [16.6, 16.9]);
           assert.match(data.notice,/historical|actual recent/i);
         }
       } else if (i===5) {
@@ -112,6 +116,8 @@ for (const [scenario,now,statuses] of matrix) {
       const dashboard = await (await app.fetch(new Request("https://site.example/api/showcase"),env,ctx)).json();
       assert.equal(dashboard.matchup.game,null);
       assert.equal(dashboard.usage.matchup,null);
+      assert.equal(dashboard.usage.projection.status,"unavailable");
+      assert.deepEqual(dashboard.usage.projection.teams,[]);
       assert.equal(dashboard.weather.matchup,null);
     }
     assert.equal(fetcher.mock.callCount(),0);

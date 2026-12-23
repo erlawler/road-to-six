@@ -3,6 +3,7 @@ import bundledSnapshot from "../app/data/nfl-snapshot.json";
 import { readFootballState, type FootballState } from "../lib/football-store.mjs";
 import { getCurrentMatchup, getSourceHealth } from "../lib/source-health.mjs";
 import { comparePlayerUsage, getPlayerUsage } from "../lib/player-usage.mjs";
+import { withholdProjection } from "../lib/player-projection.mjs";
 import { readGameWeather } from "../lib/game-weather.mjs";
 
 import { readProspective } from "../lib/prospective.mjs";
@@ -33,21 +34,26 @@ async function readRuntimeSummary(env: Env, now: number) {
 
 export async function readShowcase(env: Env, state?: FootballState) {
   const football = state ?? await readFootballState(env, bundledSnapshot);
+  const started = Date.now(), initial = getCurrentMatchup(football, started);
+  const [weather, runtime, prospective, daily] = await Promise.all([
+    readGameWeather(env, football.snapshot, { verified: initial.status === "verified" }),
+    readRuntimeSummary(env, started),
+    readProspective(env, football, started),
+    aiTrends(env.DB, started),
+  ]);
+  // Network latency can take a pregame request across kickoff or an input expiry.
   const now = Date.now(), matchup = getCurrentMatchup(football, now);
   const comparison = comparePlayerUsage(football.snapshot, now);
   const usage = matchup.status === "verified" ? comparison : {
     ...comparison, status: "unavailable" as const, matchup: null, teams: [], leaders: [],
+    projection: withholdProjection(matchup.reason ?? "Current matchup verification is unavailable."),
     reasons: [matchup.reason ?? "Current matchup verification is unavailable."],
   };
-  const [weather, runtime, prospective, daily] = await Promise.all([
-    readGameWeather(env, football.snapshot, { verified: matchup.status === "verified" }),
-    readRuntimeSummary(env, now),
-    readProspective(env, football, now),
-    aiTrends(env.DB, now),
-  ]);
+  const gameWeather = !weather.matchup || weather.matchup.id === matchup.game?.id
+    ? weather : await readGameWeather(env, football.snapshot, { verified: false });
   return { schemaVersion: "showcase-v1", dataVersion: football.snapshot.dataVersion,
     observedAt: new Date(now).toISOString(), matchup, usage,
-    health: { ...getSourceHealth(football, now), runtime, prospective, daily }, weather };
+    health: { ...getSourceHealth(football, now), runtime, prospective, daily }, weather: gameWeather };
 }
 
 export async function readEvidenceTool(name: string, args: Record<string, unknown>, env: Env) {

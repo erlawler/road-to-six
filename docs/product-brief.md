@@ -1,6 +1,6 @@
 # Product Brief: Road to Six Market Context Lab
 
-**Status:** Public product; football source validation refreshed October 5, 2026.
+The public product uses a hosted football snapshot. [Source health](https://road-to-six-erl.erlrickylre.chatgpt.site/#reliability) shows the latest refresh and review date.
 **Current evidence:** [Source provenance](data-provenance.md); [source freshness policy](data-freshness-policy.md). Historical September candidate validation remains in its dated review.
 **Owner:** Eric Lawler  
 **Product type:** Public technical product management and frontier AI skills showcase
@@ -49,6 +49,8 @@ The product name is grounded in the Dallas Cowboys' five Super Bowl championship
 - Football-only and market-aware win probabilities
 - Scenario controls for five Cowboys signals and the selected opponent's top 2025 PPR producer
 - Four opponent production cards that update with the selected weekly matchup
+- [Player Decision Lab](player-projection.md) comparing the verified current week's two highest estimated PPR scorers with historical production and separately editable what-if assumptions
+- Five authenticated public-data tools, an evidence trace, an explicit stop at kickoff and venue-aware NWS context
 - Runtime AI explanation with structured drivers, evidence, and uncertainty
 - Model version, data freshness, source attribution, calibration, and responsible-use notice
 - Public product, architecture, backlog, measurement, and decision artifacts

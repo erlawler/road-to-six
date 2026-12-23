@@ -1,0 +1,119 @@
+{
+  "version": "RT6-PPR-1",
+  "reviewedOn": "2026-12-23",
+  "fitYear": 2024,
+  "fitRows": 5589,
+  "features": [
+    "intercept",
+    "meanPpr",
+    "meanTargets",
+    "meanCarries",
+    "recordedGames",
+    "latestPpr",
+    "latestTargets",
+    "latestCarries",
+    "latestRecorded"
+  ],
+  "penalty": 10,
+  "coefficients": {
+    "QB": [
+      -0.45324152,
+      0.39929485,
+      -0.13219259,
+      0.47981547,
+      0.7715758,
+      0.20924456,
+      0.58068733,
+      -0.23046894,
+      2.53922968
+    ],
+    "RB": [
+      1.07281746,
+      0.18558059,
+      0.31480346,
+      0.32518424,
+      -0.17251742,
+      0.17576666,
+      0.02477141,
+      0.06456714,
+      0.31997662
+    ],
+    "WR": [
+      1.76268582,
+      0.2624744,
+      0.66189907,
+      0.74325563,
+      -0.63622194,
+      0.026306,
+      0.31439194,
+      -0.17079988,
+      0.78509115
+    ],
+    "TE": [
+      0.93284072,
+      0.33946289,
+      0.27208426,
+      1.68341894,
+      0.09522476,
+      -0.04117151,
+      0.54968134,
+      -0.62144629,
+      -0.13947877
+    ]
+  },
+  "replay": {
+    "year": 2025,
+    "sides": 448,
+    "candidates": 5663,
+    "model": {
+      "candidateMae": 4.26,
+      "featuredMae": 7.23,
+      "hits": 138,
+      "hitPercent": 30.8
+    },
+    "threeGameMean": {
+      "candidateMae": 4.31,
+      "featuredMae": 8.63,
+      "hits": 129,
+      "hitPercent": 28.8
+    }
+  },
+  "attribution": "Road to Six analysis of nflverse / nflfastR weekly player statistics and rosters, joined to the nflverse schedule. No endorsement.",
+  "sources": [
+    {
+      "file": "games.csv",
+      "url": "https://raw.githubusercontent.com/nflverse/nfldata/90f7d8a28fc2309f82043394508465e340cef108/data/games.csv",
+      "sha256": "dce3a4d6596a91ef386f5f4af368f6653a39e6c00ee583dee75f635d01eee788",
+      "rows": 7548,
+      "license": "nflverse schedule, underlying rights retained by their owners"
+    },
+    {
+      "file": "roster_weekly_2024.csv",
+      "url": "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_2024.csv",
+      "sha256": "8b29c2d1c6685cb879738e73aa8909ad30988732cbecd9941e7bd81a35b21cc7",
+      "rows": 46579,
+      "license": "nflverse-data CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "file": "stats_player_week_2024.csv",
+      "url": "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2024.csv",
+      "sha256": "c5157f045df4dfefe25ebe915f54980d712299551fa27e4c8cd48a2be5d0518e",
+      "rows": 18961,
+      "license": "nflverse-data CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "file": "roster_weekly_2025.csv",
+      "url": "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_2025.csv",
+      "sha256": "7e47bf9999ffd342e6cd3299c649235b790ccc78218a71f88d5a9634d61ef82c",
+      "rows": 46849,
+      "license": "nflverse-data CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "file": "stats_player_week_2025.csv",
+      "url": "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv",
+      "sha256": "a188e8e99a825beb9c7a4f54b56c02cb224ecb9e9cb371f62bb85d2feb97d861",
+      "rows": 19400,
+      "license": "nflverse-data CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+    }
+  ]
+}

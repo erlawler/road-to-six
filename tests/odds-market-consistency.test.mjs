@@ -1,3 +1,4 @@
+import { footballContentHash } from "../lib/football-sources.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -186,7 +187,7 @@ test("the forecast API uses a next-day UTC event as current market evidence", as
         async first() {
           if (sql.includes("FROM football_state")) {
             return {
-              payload: JSON.stringify(snapshot),
+              payload: JSON.stringify(snapshot), content_hash: await footballContentHash(snapshot),
               data_version: snapshot.dataVersion,
               last_success_at: fetchedAt,
               last_attempt_at: fetchedAt,
