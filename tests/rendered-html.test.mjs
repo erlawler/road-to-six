@@ -1,3 +1,4 @@
+import { footballContentHash } from "../lib/football-sources.mjs";
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
@@ -44,7 +45,7 @@ async function render(pathname = "/", saved = null) {
     }),
     {
       DB: saved ? { prepare: () => ({ first: async () => ({
-        payload: JSON.stringify(saved), data_version: saved.dataVersion,
+        payload: JSON.stringify(saved), content_hash: await footballContentHash(saved), data_version: saved.dataVersion,
         last_success_at: saved.season.verifiedAt, last_attempt_at: saved.season.verifiedAt, last_error: null,
       }) }) } : undefined,
       ASSETS: {
@@ -74,6 +75,13 @@ function contrastRatio(first, second) {
   return (Math.max(firstLuminance, secondLuminance) + 0.05)
     / (Math.min(firstLuminance, secondLuminance) + 0.05);
 }
+
+test("the review panel ships via the global stylesheet and pale hover text stays in the dark header", async () => {
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /@import "\.\/decision-review\.css";/);
+  assert.match(css, /\.site-header nav a:hover/);
+  assert.doesNotMatch(css, /^nav a:hover/m);
+});
 
 test("light and dark focus colors meet WCAG contrast thresholds", async () => {
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -166,8 +174,13 @@ test("server renders the Road to Six market lab", async () => {
   assert.match(html, /Interactive forecast/);
   for (const id of ["forecast", "fantasy", "what-if", "game-day", "fantasy-impact", "reliability", "runtime-evidence"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /Player Decision Lab/);
-  assert.match(html, /Two teams\. Recent production\. Real evidence\./);
-  assert.match(html, /historical performance leaders, not live fantasy projections/);
+  assert.match(html, /Who leads this week’s PPR projections/);
+  assert.match(html, /RT6-PPR-1/);
+  assert.match(html, /16\.6<\/strong><span>projected PPR points/);
+  assert.match(html, /16\.9<\/strong><span>projected PPR points/);
+  assert.match(html, /Recorded leaders have the highest total PPR/);
+  assert.match(html, /2025 retrospective/);
+  assert.match(html.replaceAll("<!-- -->", ""), /138 of 448 team games/);
   assert.match(html, /Usage what-if lab/);
   assert.match(html, /Change an assumption\. Inspect the arithmetic\./);
   assert.ok(html.includes("Reset usage scenario"));
@@ -407,4 +420,7 @@ test("no usage or impact projection is invented without saved game logs", async 
   assert.ok(html.includes("Waiting for complete player usage"));
   assert.ok(!html.includes("Recorded workload"));
   assert.ok(!html.includes("Reset usage scenario"));
+  assert.ok(!html.includes("projected PPR points"));
+  assert.ok(!html.includes("Verified current-week matchup"));
+  assert.ok(html.includes("Matchup status"));
 });

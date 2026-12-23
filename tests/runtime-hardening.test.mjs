@@ -1,3 +1,4 @@
+import { footballContentHash } from "../lib/football-sources.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test, { mock } from "node:test";
@@ -45,7 +46,7 @@ function createD1(options = {}) {
         },
         async first() {
           calls.push({ operation: "first", sql, values });
-          if (sql.includes("FROM football_state")) return options.footballSnapshot ? { payload: JSON.stringify(options.footballSnapshot), data_version: options.footballSnapshot.dataVersion } : null;
+          if (sql.includes("FROM football_state")) return options.footballSnapshot ? { payload: JSON.stringify(options.footballSnapshot), content_hash: await footballContentHash(options.footballSnapshot), data_version: options.footballSnapshot.dataVersion } : null;
           if (sql.includes("FROM odds_cache")) return null;
           if (sql.includes("INSERT INTO ai_rate_limit_window")) {
             return state.rateAllowed ? { request_count: 1 } : null;

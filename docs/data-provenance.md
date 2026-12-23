@@ -1,8 +1,8 @@
 # Football data provenance and reproducibility
 
-**Validation date:** October 29, 2026. **Status:** Source validation passed locally; hosted publication and readback are recorded separately by Sites. **Owner:** Eric Lawler.
+The tables below describe the October 29, 2026 fallback. For the independently refreshed hosted snapshot, inspect [live source health](https://road-to-six-erl.erlrickylre.chatgpt.site/#reliability). See the [pregame player model](player-projection.md) for its separate training and evaluation data.
 
-## Source evidence
+## Bundled source evidence
 
 The [source manifest](../app/data/source-manifest.json) records the verified source URL, source update time, retrieval window, and expected SHA-256 for each downloaded CSV. The [normalized snapshot](../app/data/nfl-snapshot.json) includes the actual input hashes, byte sizes, row counts, coverage, and validation result. Its data version changes with the input manifest. Raw roster/player CSV files contain source fields outside product scope and are not committed; the product retains only approved public football fields.
 
@@ -46,7 +46,7 @@ The free-data showcase adds the exact [stats_player_week_2026.csv release asset]
 
 The recent window is each team's last three completed regular-season games, skipping byes. Candidate membership is the verified current active roster restricted to QB, RB, WR, and TE. Former-team production for traded players participates in season reconciliation but never enters the new team's recent window. Highest total PPR selects the production leaders; all ties are retained and sorted by stable player ID. Targets and carries each have their own deterministic leaders. Per-game averages divide by three team games. Missing player rows mean no recorded production, not proof the player participated or will be available. Players without a recorded recent line cannot produce a what-if result. A missing team game or offensive coverage, fewer than three completed games, an unverified current matchup, a Dallas bye, or stale evidence produces an explicit unavailable comparison.
 
-For bundled candidate `nflverse-2026-10-29-6f881cc9096d`, the verified current matchup is Dallas versus Arizona in Week 8. Dallas has 13 eligible candidates and Arizona has 14. Both windows cover Weeks 5 to 7: Dallas games October 8, 18, and 26; Arizona games October 11, 18, and 25. George Pickens leads Dallas with 57 recorded PPR points and 30 targets; Trey McBride leads Arizona with 61 PPR points and 32 targets. These are historical leaders for those windows, not projected Week 8 leaders. This locally validated bundle does not establish which version production has loaded.
+For bundled candidate `nflverse-2026-10-29-6f881cc9096d`, the verified matchup at that date was Dallas versus Arizona in Week 8. Dallas has 13 eligible candidates and Arizona has 14. Both windows cover Weeks 5 to 7: Dallas games October 8, 18, and 26; Arizona games October 11, 18, and 25. George Pickens leads Dallas with 57 recorded PPR points and 30 targets; Trey McBride leads Arizona with 61 PPR points and 32 targets. These are historical leaders for those windows, not projected Week 8 leaders. This locally validated bundle does not establish which version production has loaded.
 
 PPR scoring awards one point per reception, one per 10 rushing/receiving yards, one per 25 passing yards, six per rushing/receiving/return touchdown, four per passing touchdown, two per two-point conversion, and minus two per interception or lost fumble, without bonuses. Half-PPR and standard change only reception value to 0.5 or 0.
 
@@ -77,7 +77,7 @@ node scripts/build-nfl-snapshot.mjs \
   --source-metadata=app/data/source-manifest.json \
   --as-of=2026-10-29 \
   --season=2026
-node scripts/validate-nfl-snapshot.mjs
+node scripts/validate-nfl-snapshot.mjs --at-verification
 ```
 
 The builder writes the normalized snapshot and [model-evaluation.json](../app/data/model-evaluation.json). It uses no wall-clock generation field, so the same input bytes, source metadata, code, and arguments produce byte-identical artifacts. A fixture run can use `--output=/absolute/path/snapshot.json`; its evaluation artifact is written alongside that file, or to `--evaluation-output`.

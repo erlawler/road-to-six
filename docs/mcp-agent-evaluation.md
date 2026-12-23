@@ -53,3 +53,8 @@ With dependencies installed, run `npm run build` and `npm run eval:agent`. The c
 ## Data and limits
 
 The two reads used `nflverse-2026-12-20-dfc6307b0795` checked at 14:01:12 UTC. Source data include [nflverse weekly player statistics](https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv) under [CC BY 4.0](https://github.com/nflverse/nflverse-data/blob/main/LICENSE.md), aggregated here by team game and subject to corrections. See [game data and attribution](data-provenance.md), [National Weather Service](https://www.weather.gov/documentation/services-web-api) and [SoFi Stadium](https://www.sofistadium.com/guest-services/a-z-guide). Independent educational analysis only.
+
+
+## December 23 contract update
+
+The December 20 traces above retain their original responses. The five tool names and arguments remain unchanged. A new `compare_players.projection` field exposes the [Road to Six model](player-projection.md). Use an estimate only if the current matchup is verified, the comparison and nested projection both say `available`, and kickoff is in the future. Top-level leaders still describe recorded production. A completed game clears the verified current matchup. An unavailable projection contains no ranked players. Tool access uses Sites authentication. The site does not allow anonymous access to MCP.

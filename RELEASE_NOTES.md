@@ -1,5 +1,12 @@
 # Road to Six release record
 
+## December 23, 2026 | Weekly player estimates and review handoff
+
+- [Compare projected PPR leaders](https://road-to-six-erl.erlrickylre.chatgpt.site/#fantasy) for the verified game. The [model card](docs/player-projection.md) gives the held-out errors, recent-average baseline, eligibility, limits and reproduction steps. Historical leaders and scenario math remain separate.
+- The five authenticated evidence tools keep their names. A verified final now clears the matchup. Stored content is checked before use and the next valid owner refresh can repair a failed integrity check.
+- The weather registry covers every U.S. stadium on the 2026 Dallas schedule. Rio is outside NWS coverage. Bulletin expiry and the event end have distinct labels.
+- The [audit](docs/showcase-audit-2026-12-23.md) and [Claude Code guide](docs/claude-code-review.md) distinguish release gates from measured outcomes. No credential, paid tier, database migration or schedule change is required. A rollback can restore the previous application version without rewriting football data.
+
 ## December 21, 2026 | Fact selection reliability
 
 - Both compact steps require a completed response. A token limit, incomplete result, refusal or unreadable JSON causes a local fallback and a distinct reason. The server counts usage first and never retries a failed selection.

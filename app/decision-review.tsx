@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { reviewCase, reviewCases } from "../lib/review-case.mjs";
-import "./decision-review.css";
 
 type Benchmark = {
   games: number; footballOnlyBrier: number; marketAwareBrier: number; marketBaselineBrier: number;

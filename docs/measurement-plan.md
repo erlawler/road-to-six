@@ -4,6 +4,12 @@
 
 Can a visitor inspect football and market evidence, change assumptions, and understand a traceable probability and its uncertainty in under five minutes?
 
+## What has been observed
+
+The [player model](player-projection.md) has one retrospective holdout season. Track featured mean absolute error and top-scorer hits separately from the game model's Brier score. A future prospective player evaluation would require frozen pregame rankings and verified outcomes. The current [prospective record](prospective-forecast.md) concerns game probabilities only.
+
+The [runtime panel](https://road-to-six-erl.erlrickylre.chatgpt.site/#runtime-evidence) reports bounded aggregates from admitted requests. Offline checks, guided agent traces, simulated personas and corrected historical stats answer different questions. None measures visitor comprehension or adoption. The KPI targets and proposed events below are a study plan.
+
 ## KPI framework
 
 | Layer | Metric | Definition | MVP target | Guardrail |

@@ -1,3 +1,5 @@
+import { matchesShowcase } from "../lib/showcase-read.mjs";
+import { footballContentHash } from "../lib/football-sources.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -26,10 +28,13 @@ test("public evidence rejects URL injection, unknown teams and non-string teams 
   const env = { DB: { prepare() { reads++; throw new Error("Unexpected DB read"); } } };
   const previous = globalThis.fetch; globalThis.fetch = async () => { requests++; throw new Error("Unexpected network"); };
   try {
-    for (const [name, args] of [["get_source_health", { url: "https://evil.example/" }], ["get_player_usage", { team: "PHI" }], ["get_player_usage", { team: ["DAL"] }], ["compare_players", { ids: ["guessed"] }]]) {
+    for (const [name, args] of [["get_source_health", { url: "https://evil.example/" }], ["get_player_usage", { team: "PHI" }], ["get_player_usage", { team: ["DAL"] }], ["compare_players", { ids: ["guessed"] }], ["compare_players", null], ["get_source_health", []]]) {
       const body = await (await app.fetch(req("tools/call", { name, arguments: args }), env, ctx)).json();
       assert.equal(body.error.code, -32602);
     }
+    const wrongType = req("tools/call", { name: "get_source_health" });
+    wrongType.headers.set("content-type", "application/jsonp");
+    assert.equal((await app.fetch(wrongType, env, ctx)).status, 415);
     assert.equal(reads, 0); assert.equal(requests, 0);
   } finally { globalThis.fetch = previous; }
 });
@@ -63,7 +68,7 @@ test("ready public usage and health reads return the verified saved version with
   const previous = globalThis.fetch; globalThis.fetch = async () => { networkCalls++; throw new Error("Unexpected network"); };
   const env = { DB: { prepare(sql) {
     assert.ok(sql.includes("FROM football_state"));
-    return { async first() { return { payload: JSON.stringify(snapshot), data_version: snapshot.dataVersion,
+    return { async first() { return { payload: JSON.stringify(snapshot), content_hash: await footballContentHash(snapshot), data_version: snapshot.dataVersion,
       last_attempt_at: new Date(reference - 2000).toISOString(), last_success_at: new Date(reference - 1000).toISOString(), last_error: null }; } };
   } }, FOOTBALL_UPDATER_OWNER_EMAIL: "private-owner@example.com", OPENAI_API_KEY: "never-use-this" };
   try {
@@ -80,6 +85,26 @@ test("ready public usage and health reads return the verified saved version with
   } finally { globalThis.fetch = previous; mock.timers.reset(); }
 });
 
+test("a dashboard read crossing kickoff withholds every pregame answer", async (t) => {
+  const app = await worker();
+  const boundary = Date.parse(snapshot.schedule.find(g => g.week === 8).kickoffAt);
+  t.mock.timers.enable({ apis: ["Date"], now: boundary - 100 });
+  const env = { DB: { prepare(sql) {
+    if (sql.includes("FROM football_state")) return { async first() { return {
+      payload: JSON.stringify(snapshot), content_hash: await footballContentHash(snapshot),
+      data_version: snapshot.dataVersion, last_success_at: snapshot.season.verifiedAt, last_error: null,
+    }; } };
+    t.mock.timers.setTime(boundary);
+    throw new Error("Secondary data unavailable");
+  } } };
+  const view = await (await app.fetch(new Request("https://site.example/api/showcase"), env, ctx)).json();
+  assert.ok(matchesShowcase(view, snapshot));
+  assert.equal(view.matchup.game, null);
+  assert.equal(view.weather.matchup, null);
+  assert.equal(view.usage.projection.status, "unavailable");
+  assert.deepEqual(view.usage.teams, []);
+});
+
 test("runtime counts are bounded to seven days and exclude denied traffic, spend and receipt details", async (t) => {
   const app = await worker();
   const now = Date.parse(snapshot.manifest.reviewedAt) + 60_000;
@@ -87,7 +112,7 @@ test("runtime counts are bounded to seven days and exclude denied traffic, spend
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   const env = { DB: { prepare(sql) {
-    if (sql.includes("FROM football_state")) return { async first() { return { payload: JSON.stringify(snapshot), data_version: snapshot.dataVersion,
+    if (sql.includes("FROM football_state")) return { async first() { return { payload: JSON.stringify(snapshot), content_hash: await footballContentHash(snapshot), data_version: snapshot.dataVersion,
       last_attempt_at: new Date(now - 2000).toISOString(), last_success_at: new Date(now - 1000).toISOString(), last_error: null }; } };
     const stmt = db.prepare(sql);
     return { bind(...args) { return { async first() { return stmt.get(...args); } }; } };
@@ -109,4 +134,23 @@ test("runtime counts are bounded to seven days and exclude denied traffic, spend
     attempts: 2, validated: 1, fallbacks: 1, meanMs: 290 });
   const view = await (await app.fetch(new Request("https://site.example/api/showcase"), env, ctx)).json();
   assert.deepEqual(view.health.runtime, result);
+  assert.ok(matchesShowcase(view, snapshot));
+  for (const alter of [
+    s => { delete s.usage.projection; }, // Older rollout with the very same football snapshot
+    s => { s.usage.projection.version = "other"; },
+    s => { s.health.dataVersion = "other"; },
+    s => { s.usage.projection.teams[0].leaders[0].points++; },
+    s => { s.usage.projection.teams[1].ranked.pop(); },
+    s => { s.usage.projection.teams.reverse(); },
+    s => { s.usage.matchup.opponent = "PHI"; },
+    s => { s.usage.projection.teams[0].rosterWeek--; },
+    s => { s.weather.matchup = { id: "other" }; },
+    s => { s.health.latestOutcome = "failed"; },
+    s => { s.observedAt = s.usage.matchup.kickoffAt; },
+    s => { s.usage.projection.expiresAt = "2099-01-01T00:00:00Z"; },
+  ]) {
+    const changed = structuredClone(view);
+    alter(changed);
+    assert.equal(matchesShowcase(changed, snapshot), false, String(alter));
+  }
 });

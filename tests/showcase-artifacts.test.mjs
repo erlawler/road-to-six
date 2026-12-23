@@ -35,11 +35,23 @@ test("showcase overview exposes the technical product management story", async (
   assert.match(readme, /reliability receipt/i);
 });
 
+test("Claude review entry point stays manual, local and linked to the common rules", async () => {
+  const guide = await readFile(resolve(root, "CLAUDE.md"), "utf8");
+  const skill = await readFile(resolve(root, ".claude/skills/review-road-to-six/SKILL.md"), "utf8");
+  assert.match(guide, /^@AGENTS\.md$/m);
+  assert.match(guide, /\/review-road-to-six/);
+  assert.match(skill, /^name: review-road-to-six$/m);
+  assert.match(skill, /^disable-model-invocation: true$/m);
+  assert.doesNotMatch(skill, /^(allowed-tools|hooks|agent|context|model):/m);
+  assert.match(skill, /read-only/);
+  assert.match(skill, /do not install/i);
+});
+
 test("every local showcase documentation link and image resolves", async () => {
   const docs = (await readdir(resolve(root, "docs")))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `docs/${name}`);
-  for (const relativePath of ["README.md", ...docs]) {
+  for (const relativePath of ["README.md", "CLAUDE.md", "RELEASE_NOTES.md", ...docs]) {
     const documentPath = resolve(root, relativePath);
     const markdown = await readFile(documentPath, "utf8");
     for (const target of localTargets(markdown)) {

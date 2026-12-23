@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { NWS_USER_AGENT, readGameWeather } from "../lib/game-weather.mjs";
+import { NWS_USER_AGENT, readGameWeather, WEATHER_VENUES } from "../lib/game-weather.mjs";
 
 const snapshot = JSON.parse(await readFile(new URL("../app/data/nfl-snapshot.json", import.meta.url), "utf8"));
 const schema = await readFile(new URL("../drizzle/0004_game_weather_cache.sql", import.meta.url), "utf8");
@@ -54,6 +54,12 @@ const options = (source, now = reference) => ({ fetchImpl: source.fetchImpl, now
 test("road venues use separate NWS points, venue time zones, caches and roof notes", async (t) => {
   const db = database(t);
   for (const [stadium, coords, timeZone, roof, note] of [
+    ["MetLife Stadium", "40.8136,-74.0744", "America/New_York", "open", /open-air/],
+    ["Reliant Stadium", "29.6847,-95.4108", "America/Chicago", "unknown", /Reliant Stadium has a retractable roof/],
+    ["Lambeau Field", "44.5010,-88.0620", "America/Chicago", "open", /open-air/],
+    ["Lincoln Financial Field", "39.9008,-75.1675", "America/New_York", "open", /open-air/],
+    ["Lucas Oil Stadium", "39.7601,-86.1638", "America/Indiana/Indianapolis", "unknown", /Lucas Oil Stadium has a retractable roof/],
+    ["Lumen Field", "47.5952,-122.3316", "America/Los_Angeles", "open", /open-air/],
     ["SoFi Stadium", "33.9534,-118.3391", "America/Los_Angeles", "fixed", /open sides/],
     ["Northwest Stadium", "38.9078,-76.8644", "America/New_York", "open", /open-air/],
   ]) {
@@ -69,8 +75,52 @@ test("road venues use separate NWS points, venue time zones, caches and roof not
     assert.equal(result.forecast.period.startTime, kickoff);
     assert.equal((await readGameWeather(db.env, road, options(source))).cache.mode, "cache_hit");
     assert.deepEqual(source.calls.map((call) => call.url).sort(), [point, alerts, forecastUrl].sort());
-    const wrong = feed({ [point]: { properties: { timeZone: "America/Chicago", forecastHourly: forecastUrl } } });
+    const wrong = feed({ [point]: { properties: { timeZone: "Etc/UTC", forecastHourly: forecastUrl } } });
     assert.equal((await readGameWeather(database(t).env, road, options(wrong))).reason, "invalid_point_schema");
+  }
+});
+
+test("the domestic schedule is mapped and international games never query a substitute city", async (t) => {
+  assert.deepEqual(snapshot.schedule.filter(g => !Object.hasOwn(WEATHER_VENUES, g.stadium)).map(g => g.stadium), ["Maracana Stadium"]);
+  assert.equal(new Set(Object.values(WEATHER_VENUES).map(v => v.id)).size, 9);
+  const copy = structuredClone(snapshot), source = feed();
+  copy.schedule.find(g => g.week === 8).stadium = "Maracana Stadium";
+  const result = await readGameWeather(database(t).env, copy, options(source));
+  assert.equal(result.reason, "outside_nws_coverage");
+  assert.equal(result.forecast.period, null);
+  assert.equal(source.calls.length, 0);
+});
+
+test("alert message expiry and expected event end are separate instants", async (t) => {
+  const first = alert(), second = alert(1);
+  first.properties.onset = new Date(reference + 2 * 60 * MINUTE).toISOString();
+  first.properties.ends = new Date(reference + 6 * 60 * MINUTE).toISOString();
+  const source = feed({ [alertsUrl]: { type: "FeatureCollection", features: [first, second] } });
+  const { alerts } = await readGameWeather(database(t).env, snapshot, options(source));
+  assert.equal(alerts.items[0].ends, first.properties.ends);
+  assert.ok(alerts.items[0].expires < alerts.items[0].onset);
+  assert.equal(alerts.items[1].ends, null);
+  first.properties.ends = first.properties.expires;
+  assert.equal((await readGameWeather(database(t).env, snapshot, options(source))).alerts.status, "unavailable");
+});
+
+test("a weather request that crosses kickoff drops its matchup and forecast", async (t) => {
+  const boundary = Date.parse(kickoff);
+  for (const late of [pointsUrl, forecastUrl]) {
+    let clock = boundary - 1000;
+    const source = feed({ [forecastUrl]: forecast(clock) });
+    const result = await readGameWeather(database(t).env, snapshot, {
+      now: () => clock,
+      fetchImpl: async (url, init) => {
+        const response = await source.fetchImpl(url, init);
+        if (url === late) clock = boundary;
+        return response;
+      },
+    });
+    assert.equal(result.status, "unavailable");
+    assert.equal(result.matchup, null);
+    assert.equal(result.forecast.period, null);
+    assert.equal(source.calls.length, late === pointsUrl ? 1 : 3);
   }
 });
 
