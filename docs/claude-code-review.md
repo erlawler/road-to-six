@@ -1,6 +1,6 @@
 # Review Road to Six with Claude Code
 
-Open a checkout containing [CLAUDE.md](../CLAUDE.md) in a terminal and start Claude Code in plan mode.
+Start Claude Code in plan mode at the root of a checkout that includes [AGENTS.md](../AGENTS.md).
 
 ```sh
 git status -sb
@@ -8,9 +8,9 @@ git log -1 --format="%H %T"
 claude --permission-mode plan
 ```
 
-Inside Claude Code, type `/review-road-to-six`. Use `/memory` to inspect project instructions if needed. The [manual skill](../.claude/skills/review-road-to-six/SKILL.md) asks for a read-only report. It grants no additional tools, permissions, tokens or access to the production site. Claude Code is a development tool. It is separate from the optional explanation provider in the website. Running your own Claude session may use your normal plan or API allowance.
+Ask Claude to read `AGENTS.md` first, then type `/review-road-to-six`. The [manual skill](../.agents/skills/review-road-to-six/SKILL.md) asks for a read-only report. It grants no additional tools, permissions, tokens or access to the production site. Claude Code is a development tool. It is separate from the optional explanation provider in the website. Running your own Claude session may use your normal plan or API allowance.
 
-[Anthropic’s project memory guide](https://code.claude.com/docs/en/memory) describes the import of [AGENTS.md](../AGENTS.md). The [skills guide](https://code.claude.com/docs/en/skills) covers project scope and explicit invocation. A fresh session in the checkout is the simplest way to read new instructions.
+The shared skills live in `.agents/skills/`. Relative links expose the same files in `.claude/skills/`. If the command is missing, check that your checkout preserves symbolic links and ask Claude to read the manual skill directly. Keep review separate from the verification commands below.
 
 ## What to verify
 
