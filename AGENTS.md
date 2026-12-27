@@ -27,6 +27,14 @@ Build a public technical product management and frontier AI skills showcase that
 - `.agents/skills/`: shared review workflows for Codex and Claude Code
 - `.github/`: CI and constrained Codex review configuration
 
+## Cloud sessions
+
+In a new session, confirm this repository and the intended branch before editing. For a review, compare the full commit with the current pull request head. Use the exact base shown by GitHub. For new work, start from the latest `main`.
+
+- Run `bash scripts/cloud-check.sh --setup` from the root to prepare a trusted checkout without running the suite.
+- Run `bash scripts/cloud-check.sh` for the checks below. It stops on the first failure. Keep the output and commit ID in the PR handoff.
+- For a read-only handoff, use `/cloud-handoff` in Claude Code or `$cloud-handoff` in Codex. If the command is missing, read [the shared instructions](.agents/skills/cloud-handoff/SKILL.md) directly. Never run the suite as part of that read-only report.
+
 ## Cloud checks
 
 Use a clean checkout with Node 22.19 or newer and npm. No API keys are required. Run these checks only when verification is in scope. The manual review skill below permits inspection only.
@@ -43,7 +51,7 @@ npm run eval:agent
 npm audit --audit-level=high
 ```
 
-The install and advisory check need the registry. `npm test` rebuilds `dist/` and runs the tests against the new bundle. Use a separate checkout if a preview is using that directory. Use `npm run dev` for local preview and `npm run build` for a standalone build.
+The install and advisory check need the registry. The setup command installs the locked packages only in a fresh checkout, otherwise it checks for existing dependencies. After a lockfile change, use a fresh checkout. `npm test` rebuilds `dist/` and runs the tests against the new bundle. Use a separate checkout if a preview is using that directory. Use `npm run dev` for local preview and `npm run build` for a standalone build.
 
 | If you change | Check alongside it |
 | --- | --- |
