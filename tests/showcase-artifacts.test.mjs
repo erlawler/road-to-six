@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { access, readFile, readdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { access, lstat, readFile, readdir, readlink, realpath } from "node:fs/promises";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -35,11 +35,39 @@ test("showcase overview exposes the technical product management story", async (
   assert.match(readme, /reliability receipt/i);
 });
 
+test("Claude review entry point stays manual, local and linked to the common rules", async () => {
+  const guide = await readFile(resolve(root, "AGENTS.md"), "utf8");
+  const skill = await readFile(resolve(root, ".claude/skills/review-road-to-six/SKILL.md"), "utf8");
+  await assert.rejects(lstat(resolve(root, "CLAUDE.md")), { code: "ENOENT" });
+  assert.match(skill, /Read `AGENTS\.md`/);
+  assert.match(guide, /\/review-road-to-six/);
+  assert.match(skill, /^name: review-road-to-six$/m);
+  assert.match(skill, /^disable-model-invocation: true$/m);
+  assert.doesNotMatch(skill, /^(allowed-tools|hooks|agent|context|model):/m);
+  assert.match(skill, /read-only/);
+  assert.match(skill, /do not install/i);
+});
+
+test("both agents use the same skill files via relative symlinks", async () => {
+  const shared = resolve(root, ".agents/skills");
+  const entries = await readdir(shared, { withFileTypes: true });
+  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  assert.ok(names.includes("review-road-to-six"));
+  assert.ok(names.includes("road-to-six-release-review"));
+  for (const name of names) {
+    const alias = resolve(root, ".claude/skills", name);
+    const file = resolve(alias, "SKILL.md");
+    const link = (await lstat(alias)).isSymbolicLink() ? alias : file;
+    assert.equal(isAbsolute(await readlink(link)), false, name);
+    assert.equal(await realpath(file), resolve(shared, name, "SKILL.md"), name);
+  }
+});
+
 test("every local showcase documentation link and image resolves", async () => {
   const docs = (await readdir(resolve(root, "docs")))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `docs/${name}`);
-  for (const relativePath of ["README.md", ...docs]) {
+  for (const relativePath of ["README.md", "AGENTS.md", "RELEASE_NOTES.md", ...docs]) {
     const documentPath = resolve(root, relativePath);
     const markdown = await readFile(documentPath, "utf8");
     for (const target of localTargets(markdown)) {

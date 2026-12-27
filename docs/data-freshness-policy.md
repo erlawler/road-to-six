@@ -1,6 +1,6 @@
 # Source freshness and coverage policy
 
-**Updated:** December 15, 2026
+**Updated:** December 23, 2026
 **Scope:** Football freshness is enforced by the authenticated hosted updater, shared data reader, forecast API, and browser. See [weekly update operations](weekly-football-updates.md) for activation and verification requirements.
 **Owner:** Eric Lawler owns source review and release acceptance. Codex can prepare source comparisons and validated candidate artifacts within authorized scope.
 
@@ -14,6 +14,7 @@ Use upstream publication or commit time only when recorded by the source. Use re
 | Active roster and opponent leaders | Validate roster membership at least every 7 days during the season and after a known roster-source update that changes a featured player or selected opponent. | Say active as of the validation date. Past the target, mark roster membership as needing refresh. If a join fails, expose missing coverage instead of silently substituting a player. |
 | Current-season player production | Review with the roster and schedule at least every 7 days. Fetch the regular-season totals for the selected season and preserve their source timestamp and checksum. | Label totals with their actual season and source date. Missing current-season production stays unavailable; never substitute prior-year totals. |
 | Recent weekly player usage | Refresh atomically with the four football inputs; verify full-season reconciliation and the latest three completed team games. | Preserve actual source update/retrieval times. Fewer than three games, missing coverage, a bye, stale review, or an unverified matchup abstains. Wednesday night/Thursday corrections may arrive between daily checks. |
+| Pregame player estimates | Require the current verified week and future kickoff, both complete histories, matching source digests, and source update and retrieval times within seven days. | Withhold both estimates on failure. Show the roster week and the separate historical record. See [RT6-PPR-1](player-projection.md). |
 | Game-day weather | Shared NWS caches: 24-hour point mapping, 30-minute hourly forecast, 10-minute active alerts. Forecast source no older than 18 hours; period must cover kickoff. | Show source/fetch times and forecast horizon. Unknown roof status, unreviewed venue, missing storage, invalid data, rate limits, and source failures remain explicit. Alerts are active now; outdoor weather is never an invented fantasy modifier. |
 | Ratings and backtest | Rebuild only from a documented model/data release; preserve the development window, holdout window, source evidence, and model version. | The historical holdout validates its stated baseline and inputs. It does not validate manually assigned player sensitivity coefficients or future-season accuracy. |
 | Current moneyline, spread, and total | Apply only supported, matched markets within the six-hour cache lifetime. Preserve provider timestamps, retrieval time, cache expiry, event match, and market-specific sportsbook counts. | One participating book is a single-source price. Missing spreads, totals, or paired moneylines must be explicit. Expired or unmatched data must not be described as current or multi-book consensus. |
@@ -31,7 +32,7 @@ The next Cowboys matchup is distinct from the league calendar week, which runs T
 
 Scenarios are held in memory only. On page load the next eligible matchup and baseline controls are selected. Manual matchup changes retain Dallas assumptions, label them as custom, and reset the opponent control. A data-version, week, or automatic matchup transition invalidates the prior AI response and clears old controls with a visible explanation. The clock is checked each minute and on focus, visibility, and page restoration. The 100% baseline is a hypothetical participation assumption, never a claim about current player availability.
 
-## Weekly hosted refresh
+## Daily hosted refresh
 
 The approved cadence is daily at 8 a.m. America/Chicago from December 16, 2026 through January 15, 2027, using a Site-linked cloud task and the owner-only football updater. The supported connection, controlled update/readback, and saved schedule must be verified before calling it enabled. Its source and publication operations require no Mac and no paid AI or odds calls. The separate monthly health check is preserved.
 

@@ -8,9 +8,7 @@ const state = () => ({ snapshot: structuredClone(snapshot), update: { status: "r
 
 test("source health reports latest recorded duration without inventing aggregate metrics", () => {
   const s = state();
-  s.snapshot.usage = { schemaVersion: "player-usage-v1", season: snapshot.season.year, source: { reviewedAt: snapshot.season.verifiedAt },
-    teams: Object.fromEntries([...new Set(["DAL", ...snapshot.schedule.map((game) => game.opponent)])].map((team) => [team, { complete: true, games: [{}, {}, {}], players: [{}], limitations: [] }])),
-    limitations: ["Historical evidence, not a projection."] };
+  assert.equal(getSourceHealth(s, now).trace.at(-1).status, "available");
   const h = getSourceHealth(s, now);
   assert.equal(h.status, "current");
   assert.deepEqual(h.coverage.missing, []);
@@ -24,6 +22,19 @@ test("source health reports latest recorded duration without inventing aggregate
   assert.equal(getSourceHealth(s, now).status, "degraded");
   s.update.status = "not_initialized"; s.update.lastSuccessAt = null;
   assert.equal(getSourceHealth(s, now).status, "degraded");
+});
+
+test("a verified final keeps the snapshot healthy but cannot be returned as a current matchup", () => {
+  const s = state(), game = s.snapshot.schedule.find(g => g.week === 8);
+  Object.assign(game, { status: "final", cowboysScore: 14, opponentScore: 3 });
+  const after = Date.parse(game.kickoffAt) + 4 * 3_600_000;
+  const match = getCurrentMatchup(s, after);
+  assert.equal(match.status, "unavailable");
+  assert.equal(match.game, null);
+  assert.match(match.reason, /game is final/);
+  assert.equal(getSourceHealth(s, after).status, "current");
+  s.update.lastSuccessAt = new Date(after + 1000).toISOString();
+  assert.equal(getSourceHealth(s, after).status, "degraded");
 });
 
 test("failed refresh preserves source evidence but blocks current matchup and timing claims", () => {
@@ -43,6 +54,16 @@ test("missing usage and missing storage stay observable without fake success", (
   const h = getSourceHealth(s, now);
   assert.equal(h.status, "unavailable"); assert.equal(h.lastSuccessAt, null);
   assert.equal(h.lastSuccessfulDurationMs, null);
+});
+
+test("stale upstream publication can block estimates even with a recent saved refresh", () => {
+  const s = state();
+  s.snapshot.manifest.inputs.roster.sourceUpdatedAt = new Date(now - 8 * 86400000).toISOString();
+  const h = getSourceHealth(s, now);
+  assert.equal(h.latestOutcome, "ready");
+  assert.equal(h.status, "degraded");
+  assert.equal(h.trace.at(-1).status, "withheld");
+  assert.match(h.trace.at(-1).detail, /seven days/);
 });
 
 test("invalid or reverse timestamps never become a successful latency metric", () => {

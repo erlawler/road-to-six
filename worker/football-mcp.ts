@@ -11,7 +11,7 @@ const tools = [
 const readTools = [
   { name: "get_current_matchup", description: "Read the verified current league-week Cowboys matchup, record and source time. Use the game only when status is verified. On a bye or unavailable state, stop and explain the reason without substituting a later game.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "get_player_usage", description: "Read complete historical player production and usage for Dallas or its verified current opponent across the last three completed team games. PPR production, targets and carries are historical, not projections.", inputSchema: { type: "object", properties: { team: { type: "string", enum: ["DAL", "opponent"] } }, required: ["team"], additionalProperties: false } },
-  { name: "compare_players", description: "Compare the deterministic recent PPR production leaders for Dallas and its verified current opponent, including ties, coverage and source timestamps. No AI inference or live fantasy projection.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "compare_players", description: "Compare Dallas with the verified current opponent. Use projection.teams only when projection.status is available for Road to Six pregame PPR estimates. Top-level leaders are historical production. Includes ties, coverage and source timestamps.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "get_source_health", description: "Read actual saved snapshot health, latest refresh outcome and source-validation trace. Does not invent uptime history, model accuracy or provider cost metrics.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "get_game_day_context", description: "Read cached free NWS forecast and alerts for the verified game venue, with forecast horizon and roof limitations. No fantasy-point adjustments; unavailable evidence is explicit.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
 ].map((tool) => ({ ...tool, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: tool.name === "get_game_day_context" } }));
@@ -24,7 +24,7 @@ export async function handleFootballMcp(request: Request, env: Env): Promise<Res
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin && origin !== "https://chatgpt.com") return reply({ error: "Origin not allowed" }, 403);
-  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return reply({ error: "JSON required" }, 415);
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply({ error: "JSON required" }, 415);
   if (Number(request.headers.get("content-length")) > 8192) return reply({ error: "Request too large" }, 413);
   let message: { jsonrpc?: string; id?: string | number; method?: string; params?: { protocolVersion?: string; name?: string; arguments?: Record<string, unknown> } };
   try {
@@ -45,7 +45,7 @@ export async function handleFootballMcp(request: Request, env: Env): Promise<Res
   const id = message.id ?? null;
   const result = (value: unknown) => reply({ jsonrpc: "2.0", id, result: value });
   if (message.method === "server/discover") return result({ supportedVersions: ["2026-07-28"], capabilities: { tools: {} } });
-  if (message.method === "initialize") return result({ protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2026-07-28"].includes(message.params?.protocolVersion ?? "") ? message.params?.protocolVersion : "2026-07-28", capabilities: { tools: {} }, serverInfo: { name: "road-to-six-football", version: "2.0.0" }, instructions: "Evidence tools return bounded public deterministic facts, not AI inference or fantasy projections. Only the Site owner may read updater status or publish football data. Do not call AI or odds endpoints." });
+  if (message.method === "initialize") return result({ protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2026-07-28"].includes(message.params?.protocolVersion ?? "") ? message.params?.protocolVersion : "2026-07-28", capabilities: { tools: {} }, serverInfo: { name: "road-to-six-football", version: "2.1.0" }, instructions: "Only compare_players.projection supplies in-house pregame PPR estimates. Verify its availability separately. Other player figures are historical. No generative AI or FantasyPros data. Only the Site owner may read updater status or publish football data. Do not call AI or odds endpoints." });
   if (message.method === "notifications/initialized") return new Response(null, { status: 202 });
   if (message.method === "ping") return result({});
   if (message.method === "tools/list") return result({ tools: [...tools, ...readTools] });
@@ -53,7 +53,7 @@ export async function handleFootballMcp(request: Request, env: Env): Promise<Res
 
   const publicTool = readTools.find((tool) => tool.name === message.params?.name);
   if (publicTool) {
-    const args = message.params?.arguments ?? {};
+    const args = message.params?.arguments === undefined ? {} : message.params.arguments;
     const valid = args && typeof args === "object" && !Array.isArray(args)
       && (publicTool.name === "get_player_usage"
         ? Object.keys(args).length === 1 && typeof args.team === "string" && ["DAL", "opponent"].includes(args.team)
@@ -73,7 +73,7 @@ export async function handleFootballMcp(request: Request, env: Env): Promise<Res
   const email = request.headers.get("oai-authenticated-user-email")?.trim().toLowerCase();
   const userId = request.headers.get("oai-authenticated-user-id");
   if (!configuredOwner || !userId || !email || email !== configuredOwner) return reply({ error: "Owner authorization required" }, 403);
-  const args = message.params?.arguments ?? {};
+  const args = message.params?.arguments === undefined ? {} : message.params.arguments;
   if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length) return reply({ jsonrpc: "2.0", id, error: { code: -32602, message: "This tool accepts no arguments" } });
   if (!tools.some((tool) => tool.name === message.params?.name)) return reply({ jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool" } });
   try {

@@ -19,6 +19,7 @@ export type UsageComparison = {
   status: "available" | "unavailable"; reasons: string[];
   matchup: { season: number; week: number; opponent: string; opponentName: string; kickoffAt: string | null } | null;
   source: UsageSource | null; lookbackGames: number; scoring: { id: string; label: string; description: string };
+  projection: import("./player-projection.mjs").PlayerProjection;
   teams: UsageTeam[]; leaders: UsagePlayer[]; notice: string; limitations: string[];
 };
 export type UsageScenarioResult = {

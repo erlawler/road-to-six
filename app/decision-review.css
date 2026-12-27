@@ -65,6 +65,7 @@
 .six-diff ul { font-size: 1rem; }
 @media (max-width: 50rem) {
   .six-review, .pilot-layout { grid-template-columns: minmax(0, 1fr); }
+  .six-decision nav { flex-direction: column; align-items: flex-start; }
   .six-review .six-check { border-top: 1px solid var(--line); padding-top: 1.4rem; }
 }
 .six-review .six-check input[type="radio"] { width: 1rem; height: 1rem; flex: none; }

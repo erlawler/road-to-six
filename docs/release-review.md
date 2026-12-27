@@ -1,5 +1,7 @@
 # Release Review
 
+This is a historical release record. The [December 23 review](showcase-audit-2026-12-23.md) covers subsequent changes to projections, weather, authenticated reads and the football update schedule.
+
 For December, see the [release record](../RELEASE_NOTES.md), [tool evaluation](mcp-agent-evaluation.md) and [paid model comparison](selection-comparison.md). The remaining content is archived.
 
 **Evidence boundary:** This is the historical July 30, 2026 release review. Statuses and live measurements below refer to that release window. Production later advanced to Sites version 16 at main commit `57b170f`. The September 7 candidate is undeployed and has a [separate review and validation record](flagship-candidate-2026-09-07.md). Historical approval does not release the candidate.

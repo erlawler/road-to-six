@@ -1,5 +1,7 @@
 # October 29 reliability and fantasy showcase candidate
 
+This is a historical release record. The [December 23 review](showcase-audit-2026-12-23.md) covers subsequent changes to projections, weather, authenticated reads and the football update schedule.
+
 ## Product outcome
 
 The football updater now retains each team's most recent scheduled roster week through a verified bye. October 28 failed because Jacksonville and Washington had no Week 7 roster rows; the prior join discarded their valid Week 6 rows. The repair also uses actual kickoff time instead of the UTC date to determine which week has started. Missing non-bye coverage, conflicts, invalid checksums and stale inputs still fail closed. The one-hour cooldown and atomic last-good snapshot retention are unchanged.

@@ -18,7 +18,7 @@ function fixture(hash="#selection-results", type="navigate") {
 }
 
 test("direct evidence links realign once after the first data read without an animated jump",()=>{
-  for (const id of ["selection-results","agent-results","forward-record","model"]) {
+  for (const id of ["fantasy","what-if","forecast","game-day","fantasy-impact","reliability","selection-results","agent-results","forward-record","model"]) {
     const {watcher,positions,listeners,render}=fixture("#"+id);
     watcher.align(); watcher.align();
     assert.deepEqual(positions,[]);

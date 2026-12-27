@@ -11,6 +11,7 @@ The instant answer is the default. Optional AI selects approved facts. It cannot
 
 | Evidence | What it changed |
 | --- | --- |
+| [Weekly PPR estimates](docs/player-projection.md) | Across 448 team games in 2025 the in-house model identified 138 leading scorers versus 129 for the recent average. Featured estimates missed by 7.23 points on average. [Review the current matchup](https://road-to-six-erl.erlrickylre.chatgpt.site/#fantasy) or see why it is withheld. |
 | [544 historical games](docs/model-card.md) | The blended Brier score was 0.2068 versus 0.2205 for football and 0.2059 for the market. Lower is better. I kept the market baseline visible and started a [pregame record](docs/prospective-forecast.md). |
 | [Five simulated personas](docs/showcase-case-study.md) | Both views reached the rubric ceiling. An audit found the weight missing in 57 multi-control combinations. I moved it out of the ranked facts. Human comprehension remains unmeasured. |
 | [Selector comparison](docs/selection-comparison.md) | The free ranking found 8 of 8 target facts on replay, up from 6. I tested three models and four configurations. All 16 responses preserved the forecast. Asking Luna for fact IDs alone cut its estimated cost by 72% on the same four cases. [Replay the decisions](https://road-to-six-erl.erlrickylre.chatgpt.site/#selection-results). |
@@ -35,6 +36,8 @@ July release assets and the [undeployed September candidate](docs/flagship-candi
 **Ownership:** I owned the product strategy, technical decisions, risk acceptance, and release approval. Codex accelerated implementation, testing, review, and documentation within the boundaries I defined.
 
 ## Reviewer path
+
+Start with the [December 23 audit](docs/showcase-audit-2026-12-23.md) for current safeguards, evidence and open questions. For an independent code review, see [Claude Code instructions](docs/claude-code-review.md). The manual `/review-road-to-six` skill needs no deployment access or API keys.
 
 1. **First 30 seconds:** Read [The problem](#the-problem) and [What I owned](#what-i-owned).
 2. **Next 30 seconds:** Scan the [key product decisions](#key-product-decisions-and-tradeoffs).
@@ -214,13 +217,7 @@ LIVE_EVAL_OUTPUT=/tmp/road-to-six-live-ai-scorecard.json \
 npm run eval:live
 ```
 
-Rebuild the attributed football snapshot after downloading current nflverse source files. Pass the date when those source files were validated so freshness cannot silently retain an older hard-coded value:
-
-```bash
-npm run data:snapshot -- --as-of=YYYY-MM-DD
-```
-
-The snapshot builder uses nflverse release assets. Raw source files remain outside the repository.
+For a deliberate rebuild, follow the [four-input verification steps](docs/data-provenance.md#reproduce-and-verify). Keep raw inputs outside version control. Use a separate output directory when reproducing an older bundle. Live data follows the [hosted refresh procedure](docs/weekly-football-updates.md).
 
 The public budget endpoint exposes only the coarse runtime posture. Operators can send `Authorization: Bearer $BUDGET_STATUS_TOKEN` to the same endpoint to read the application-metered D1 spend, $9.50 application cutoff, $10 project budget, smoke-test threshold, and whether one standard forecast smoke test is allowed. Configure `BUDGET_STATUS_TOKEN` as a server-side secret with at least 32 characters. Authenticated responses are private and never cached. The scope field distinguishes this ledger from provider-level billing, which requires separate verification.
 
