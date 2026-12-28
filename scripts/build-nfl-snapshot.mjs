@@ -15,6 +15,17 @@ const gamesPath = args.games ?? "/tmp/road-to-six-games.csv";
 const rosterPath = args.roster ?? "/tmp/road-to-six-roster.csv";
 const statsPath = args.stats ?? "/tmp/road-to-six-player-stats-2025.csv";
 const outputPath = resolve(root, args.output ?? "app/data/nfl-snapshot.json");
+const snapshotAsOf = args["as-of"];
+
+function isValidDateOnly(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? "")) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+if (!isValidDateOnly(snapshotAsOf)) {
+  throw new Error("Provide the source validation date with --as-of=YYYY-MM-DD");
+}
 
 function parseCsv(text) {
   const rows = [];
@@ -184,7 +195,7 @@ const schedule = allGames
       cowboysSpread: spreadLine === null ? null : cowboysHome ? -spreadLine : spreadLine,
       totalLine: numberOrNull(game.total_line),
       stadium: game.stadium,
-      sourceUpdatedAt: "2026-07-15",
+      sourceUpdatedAt: snapshotAsOf,
     };
   });
 
@@ -303,7 +314,7 @@ const opponents = Object.fromEntries(opponentCodes.map((team) => {
 }));
 
 const snapshot = {
-  asOf: "2026-07-15",
+  asOf: snapshotAsOf,
   schedule,
   players,
   opponents,
