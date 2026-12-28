@@ -45,6 +45,21 @@ npm audit --audit-level=high
 
 The install and advisory check need the registry. `npm test` rebuilds `dist/` and runs the tests against the new bundle. Use a separate checkout if a preview is using that directory. Use `npm run dev` for local preview and `npm run build` for a standalone build.
 
+### Checking a recovered health fix
+
+Compare an older checkout with current `main` before porting a change. Match the behavior in the tests below. Keep the newer snapshot, budget controls and provider validation in place.
+
+| Area | Evidence to check |
+| --- | --- |
+| Snapshot dates | `tests/snapshot-builder.test.mjs` requires an explicit source validation date. `tests/showcase-artifacts.test.mjs` checks recorded freshness. A passing `npm run data:validate` covers the recorded verification time only. |
+| Budget access | `tests/runtime-hardening.test.mjs` checks public and authenticated responses, the operator threshold and failure cases for missing credentials or ledger access. Use the local test doubles. |
+
+After `npm run build`, run these focused checks before the full suite. They require no production credentials or paid forecast.
+
+```sh
+node --import ./tests/setup-worker-runtime.mjs --test tests/snapshot-builder.test.mjs tests/showcase-artifacts.test.mjs tests/runtime-hardening.test.mjs
+```
+
 | If you change | Check alongside it |
 | --- | --- |
 | Snapshot, freshness or roster rules | The page, dashboard and tool responses must agree on when to withhold data. |
